@@ -16648,8 +16648,9 @@ class ComponentHandling
      *
      * es wird ein Eintrag von devicelist übergeben, es muss Channels definiert sein, pro Instanz schauen ob der TYPECHAN => TYPE_xxx als Key vorhanden ist, sich für diese Instanz dann eben die OID holen
      * wenn auch ein Registereintrag da ist, diesen nehmen, sonst jeden Wert überschreiben, damit wirds halt der letzte Eintrag
+     *
+     * is called by getComponent, to improve readability
      */
-
     function workOnDeviceList($Key, $keywords, $debug=false)
         {
         //$debug=false;     
@@ -16670,16 +16671,36 @@ class ComponentHandling
             }
         else $typeChanKey=$keywords;
         //if ($debug) echo "   workOnDeviceList, Umsetzung der Eingabe auf $typeChanKey und $typeRegKey. Wir suchen in der Devicelist einen Channel mit einer Instanz mit Namen $typeChanKey \n";
-
+        $linktoinstance=false;
+        $countInstances=sizeof($Key["Instances"]);
+        $countChannels=sizeof($Key["Channels"]);
+        if ($countInstances != $countChannels) 
+            {
+            if ($countInstances != 1) echo "Warning, Instances $countInstances and Channels $countChannels are not the same.\n";
+            else $linktoinstance=0;
+            }
         if (isset($Key["Channels"]))
             {
             foreach ($Key["Channels"] as $index => $instance)       // es gibt mehrere channels, alle channels durchgehen, index
                 {
                 //print_r($instance);
-                if (isset($instance[$typeChanKey]))         // gibt es denn eine TYPECHAN Eintrag im Array 
+                if (isset($instance[$typeChanKey]))         // gibt es denn einen passenden TYPECHAN Eintrag mit typeChanKey im Array 
                     {
                     //if ($debug) echo "    workOnDeviceList, first success \"$typeChanKey\" found ".json_encode($instance[$typeChanKey]).". Check now register \"$typeRegKey\" as well.\n";         // Register may still be wrong, then return empty array 
-                    $keyName["OID"] = $Key["Instances"][$index]["OID"];
+                    if ($linktoinstance !== false) 
+                        {
+                        //$debug=true;
+                        if ($debug) echo "    workOnDeviceList, first success \"$typeChanKey\" found. Only one Instance ($countInstances) but several Channels ($countChannels) : $index -> $linktoinstance   Debug $debug\n";
+                        $indexInstance=$linktoinstance;
+                        }
+                    else $indexInstance=$index;
+                    if (isset($Key["Instances"][$indexInstance]["OID"])===false)
+                        {
+                        echo "Warning, ComponentHandling::workOnDeviceList, Channels ($countChannels) $index does not fit to Instances ($countInstances) $indexInstance. ".json_encode($keywords)." \n";
+                        print_r($Key);
+                        break;    
+                        }
+                    $keyName["OID"] = $Key["Instances"][$indexInstance]["OID"];
                     $oid = $keyName["OID"];
                     $channelTypes   = $Key["Channels"][$index]["TYPECHAN"];
                     $types = explode(",",$channelTypes);
@@ -16693,6 +16714,7 @@ class ComponentHandling
                                 {
                                 if ($debug) echo "   $IDkey gefunden,suche $varName in $oid !\n";
                                 $keyName["COID"]=@IPS_GetObjectIDByName($varName,$oid);
+                                if ($keyName["COID"]===false) $keyName["COID"]=@IPS_GetObjectIDByIdent($varName,$oid);
                                 $keyName["KEY"]=$typeRegKey;
                                 if ( ($debug) && false) 
                                     {
@@ -16705,6 +16727,7 @@ class ComponentHandling
                             elseif ($typeRegKey=="?") 
                                 {
                                 $keyName["COID"]=@IPS_GetObjectIDByName($varName,$oid);
+                                if ($keyName["COID"]===false) $keyName["COID"]=@IPS_GetObjectIDByIdent($varName,$oid);          // wenn der Name nicht gefunden wird
                                 $keyName["KEY"]=$varName;
                                 if ($debug) 
                                     {
@@ -16847,8 +16870,9 @@ class ComponentHandling
         return $keyName;
         }
 
-    /* ComponentHandling, Zuweisung von Orientierungshilfen für das Anlegen der Variablen. 
-     * addOnKeyName wird von folgenden Routinen aufgerufen:   getComponent
+    /* ComponentHandling::addOnKeyName
+     * Zuweisung von Orientierungshilfen für das Anlegen der Variablen. 
+     * wird von folgenden Routinen aufgerufen:   getComponent
      *
      *  Index           DetectMovement
      *  HeatSet 
@@ -16884,7 +16908,7 @@ class ComponentHandling
 
     function addOnKeyName(&$keyName,$debug=false)
         {
-        //if ($debug) echo "addOnKeyName  based on ".$keyName["KEY"]."  \n";
+        //echo "addOnKeyName  based on ".$keyName["KEY"]."  \n";
 	    $detectmovement=false; 
         $profile=""; 
         $index="";
@@ -16943,6 +16967,7 @@ class ComponentHandling
                 $profile="~Intensity.100";
                 break;
             case "STATE":
+            case "1_SWITCH_MEASURING_CHANNEL_ON":        
             case "STATUSVARIABLE":
             case "STATUS": 
             case "STATUS 1":                                     // von Shelly, mehrfachswitch, Steckdosenleiste
@@ -16977,6 +17002,7 @@ class ComponentHandling
                 break;
             // Gesamtenergie
             case "ENERGY":                                              // Homematic
+            case "1_SWITCH_MEASURING_CHANNEL_ENERGYCOUNTER":
             case "SUMENERGY":                                           // Register
             case "GESAMTVERBRAUCH":                                     // Shelly                              kWh
             case "GESAMTVERBRAUCH 1":                                     // Shelly                              kWh
@@ -17011,7 +17037,8 @@ class ComponentHandling
                 $keyName["REGISTER"]="ENERGY_L3";
                 break;
             // Gesamtleistung
-            case "POWER":  
+            case "POWER":
+            case "1_SWITCH_MEASURING_CHANNEL_CURRENTPOWERCONSUMPTION":  
             case "SUMPOWER":
             case "WIRKLEISTUNG":
             case "WIRKLEISTUNG 1":
@@ -17107,6 +17134,12 @@ class ComponentHandling
                 $index="System";
                 $profile="";                    // kein Profil
                 break;
+            case "1_DEVICE_EVENT_BUTTON":
+            case "2_DEVICE_EVENT_BUTTON":
+            case "3_DEVICE_EVENT_BUTTON":
+            case "4_DEVICE_EVENT_BUTTON":
+            case "5_DEVICE_EVENT_BUTTON":
+            case "6_DEVICE_EVENT_BUTTON":
             case "BUTTON":  
             case "PRESS_SHORT":
             case "PRESS_LONG":

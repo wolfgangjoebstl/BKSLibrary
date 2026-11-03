@@ -1744,7 +1744,7 @@ class DeviceManagement
             if ($debug) echo "-----> Taster : ".$resultType[0]." ".json_encode($registerNew).json_encode($resultReg[0])."\n";
             }
         /*-------Schaltaktor oder Kontakt------------------------------*/
-        elseif ( array_search("STATE",$registerNew) !== false) /* Schaltaktor oder Kontakt */
+        elseif ( array_search("STATE",$registerNew) !== false) // Schaltaktor oder Kontakt 
             {
             //print_r($registerNew);
             $anzahl=sizeof(array_keys($register,"STATE"));                     
@@ -2018,7 +2018,7 @@ class DeviceManagement
         }
 
 
-    /*********************************
+    /* DeviceManagement::getHomematicDeviceType
      *
      * gibt für eine Homematic Instanz/Kanal eines Gerätes den Typ aus
      * zB TYPE_METER_TEMPERATURE
@@ -2049,6 +2049,287 @@ class DeviceManagement
     		}
     	return ($this->HomematicDeviceType($homematic,$outputVersion, $debug));
     	}
+
+    /* DeviceManagement::getHomematicHCUDeviceType
+     * delivers Identifier instead of Name
+     * Outputversion, 
+     *          0       TypeDev
+     *          4       Channel und RegisterAll
+     *          5       All Channels with RegisterAll
+     * Erweiterung auf Identifier, anstatt Name, eigene Konvention
+            i2323     Status                             1_SWITCH_MEASURING_CHANNEL_on
+            i5295     Energiezähler                      1_SWITCH_MEASURING_CHANNEL_energyCounter
+            i5787     Aktuelle Leistungsaufnahme         1_SWITCH_MEASURING_CHANNEL_currentPowerConsumption
+            i8574     Nicht erreichbar                   0_DEVICE_BASE_unreach   
+     *
+     */
+    function getHomematicHCUDeviceType($instanz, $outputVersion=false, $debug=false)
+	    {
+        if ($debug) echo "          getHomematicHCUDeviceType : $instanz  \"".IPS_GetName($instanz)."\" Modus : $outputVersion\n";
+    	$cids = IPS_GetChildrenIDs($instanz);
+	    $homematic=array();
+    	foreach($cids as $cid)
+	    	{
+            $ident=IPS_GetObject($cid)["ObjectIdent"];
+            $name=IPS_GetName($cid);
+		    $homematic[$cid]=$ident;
+            if ($debug) echo "                 ".mb_str_pad($cid,10),mb_str_pad($name,35).mb_str_pad($ident,25)."\n";
+    		}
+        //print_R($homematic);
+    	return ($this->HomematicHCUDeviceType($homematic,$outputVersion, $debug));
+    	}
+
+    /* DeviceManagement::HomematicHCUDeviceType
+     * die Funktion die den DeviceType ermittelt, besser mit Identifier
+     * HCU Nomenklatur scheinbar 
+     *          0,1                             Channel
+     *          SWITCH_MEASURING_CHANNEL        Device Type
+     *          on                              Name englisch
+     * laesst sich auf die Devicelist umbauen
+     */
+    private function HomematicHCUDeviceType($register, $outputVersion=false, $debug=false)
+        {
+        //$debug=true;
+        /* register in registernew umkopieren, dabei alle Einträge sortieren und gleiche, doppelte Einträge entfernen */
+		//sort($register);            // by identifier, reindex the array [0...n]
+        $channels=false;
+        $registerNew=array();
+    	$oldvalue="";        
+ 
+        $registerNew = $this->registernew($register);
+        $channelfound=array();
+        foreach ($registerNew as $type => $entry)
+            {
+            foreach ($entry as $channel => $subentry)
+                {
+                if (isset($channelfound[$channel])) $channelfound[$channel]++;
+                else $channelfound[$channel]=1;   
+                }
+            }
+        //print_r($channelfound);               // channel 0 ist Device Base
+        $found=true; 
+        $registerInit=$registerNew;         // will be overwritten
+
+        /*--Stellmotor-----------------------------------*/
+        
+        /*-------Energiemessgerät------------------------------*/
+
+        /*-------Tuerschloss  --------------------------------*/
+
+        /*-------------Durchgangssensor -------*/
+
+
+        /*-------------Bewegungssensor -------*/
+        if ( (isset($registerNew["DEVICE_EVENT"]) !== false) && (isset($registerNew["MOTION_DETECTION_CHANNEL"]) !== false) )          
+            {
+            //  "TYPE_MOTION" => array('MOTION' => ,'BRIGHTNESS' => ,
+            //$debug=true;
+            $anzahl=sizeof($registerNew["DEVICE_EVENT"]);               // Anzahl Taster am Gerät = CHANNELS
+            $result[1]="IP Funk-Taster ".$anzahl."-fach";
+            $result[0]="Taster ".$anzahl."-fach";
+            $resultType[0] = "TYPE_MOTION";                         // Main
+            $resultReg[0]["MOTION"]="Bewegung erkannt";         // Name statt Identifier
+            $resultType[1] = "TYPE_BUTTON";            
+            $resultReg[1]["EVENTCODE"]="Taste";                   // mit String als Antwortmuster 
+            $channels=array();
+            foreach ($registerNew["DEVICE_EVENT"] as $channel => $entry)
+                {
+                //$channels[$channel]=$entry;                   // name => id  wir brauchen aber 0..n => identifier
+                foreach ($entry as $name => $cid)
+                    {
+                    if ($name=="button") $channels[$channel]["TYPE_BUTTON"]["EVENTCODE"]=IPS_GetObject($cid)["ObjectIdent"];
+                    $channels[$channel]["RegisterAll"][]=IPS_GetObject($cid)["ObjectIdent"];   
+                    }
+                }
+            foreach ($registerNew["MOTION_DETECTION_CHANNEL"] as $channel => $entry)
+                {                
+                foreach ($entry as $name => $cid)
+                    {
+                    if ($name=="motionDetected") $channels[$channel]["TYPE_MOTION"]["MOTION"]=IPS_GetObject($cid)["ObjectIdent"];
+                    if ($name=="illumination") $channels[$channel]["TYPE_MOTION"]["BRIGHTNESS"]=IPS_GetObject($cid)["ObjectIdent"];             // in lux ???
+                    $channels[$channel]["RegisterAll"][]=IPS_GetObject($cid)["ObjectIdent"];   
+                    }  
+                }              
+            $registerNew = $registerNew["MOTION_DETECTION_CHANNEL"];            // Main           
+            if ($debug) echo "-----> Taster : ".$resultType[0]." ".json_encode($registerNew).json_encode($resultReg[0])."\n";
+            }
+        /*------Taster-------------------------------*/
+        elseif (isset($registerNew["DEVICE_EVENT"]) !== false)           
+            {
+            //$debug=true;
+            // if array search by name : Taster , das Keywort gleich bis zu 6 mal enthalten, alte nicht HmIP werden nicht mehr mitgenommen
+            $anzahl=sizeof($registerNew["DEVICE_EVENT"]);               // Anzahl Taster am Gerät = CHANNELS
+            $result[1]="IP Funk-Taster ".$anzahl."-fach";
+            $result[0]="Taster ".$anzahl."-fach";
+            $resultType[0] = "TYPE_BUTTON";            
+            $resultReg[0]["EVENTCODE"]="Taste";                   // mit String als Antwortmuster 
+            $channels=array();
+            foreach ($registerNew["DEVICE_EVENT"] as $channel => $entry)
+                {
+                //$channels[$channel]=$entry;                   // name => id  wir brauchen aber 0..n => identifier
+                foreach ($entry as $name => $cid)
+                    {
+                    if ($name=="button") $channels[$channel]["TYPE_BUTTON"]["EVENTCODE"]=IPS_GetObject($cid)["ObjectIdent"];
+                    $channels[$channel]["RegisterAll"][]=IPS_GetObject($cid)["ObjectIdent"];   
+                    }
+                }
+            $registerNew = $registerNew["DEVICE_EVENT"];             
+            if ($debug) echo "-----> Taster : ".$resultType[0]." ".json_encode($registerNew).json_encode($resultReg[0])."\n";
+            }
+        /*-------Schaltaktor with Energy meter------------------------------*/
+        elseif (isset($registerNew["SWITCH_MEASURING_CHANNEL"]) !== false)             // Schaltaktor oder Kontakt 
+            {
+            $result[0]="Schaltaktor 1-fach mit Energiemesung";
+            $result[1]="IP Funk-Schaltaktor 1-fach mit Energiemesung";
+            $resultType[0] = "TYPE_SWITCH";                                             // TYPEDEV, for creating result4 Type and Reg work as a couple          
+            $resultReg[0]["STATE"]="Status";
+            $resultType[1] = "TYPE_METER_POWER";             
+            $resultReg[1]["ENERGY"]="Energiezähler"; 
+            $channels=array();
+            foreach ($registerNew["SWITCH_MEASURING_CHANNEL"] as $channel => $entry)
+                {
+                // go channel by channel
+                //$channels[$channel]["RegisterAll"]=$entry;                    // name => id  wir brauchen aber 0..n => identifier
+                foreach ($entry as $name => $cid)
+                    {
+                    if ($name=="on") $channels[$channel]["TYPE_SWITCH"]["STATE"]=IPS_GetObject($cid)["ObjectIdent"];
+                    if ($name=="energyCounter") $channels[$channel]["TYPE_METER_POWER"]["ENERGY"]=IPS_GetObject($cid)["ObjectIdent"];
+                    if ($name=="currentPowerConsumption") $channels[$channel]["TYPE_METER_POWER"]["POWER"]=IPS_GetObject($cid)["ObjectIdent"];
+                    $channels[$channel]["RegisterAll"][]=IPS_GetObject($cid)["ObjectIdent"];   
+                    }
+                }            
+            $registerNew = $registerNew["SWITCH_MEASURING_CHANNEL"];               
+            if ($debug) echo "-----> Schaltaktor : ".$resultType[0]." ".json_encode($registerNew).json_encode($resultReg[0])."\n";
+            }
+        else 
+            {
+            $found=false;
+            if ($debug)
+                { 
+                echo "             HomematicHCUDeviceType: kein bekanntes Muster für ein Gerät entdeckt. Wirklich so schwierig ?\n";
+                print_r($registerNew);
+                }
+            }
+
+        if ($debug && ($outputVersion==5)) 
+            {
+            echo "             HomematicHCUDeviceType: Mode 5, Info mit Debug aufgerufen. "; 
+            //echo "Parameter ".json_encode($registerNew)."\n";
+            print_r($registerInit);
+            echo "\n";
+            }
+
+
+        /* result[0] und result[1] wurden bereits geschrieben, hier result[2], result[3] und result[4] ergänzen 
+         * result[2] ist der resultType also TYPE_METER_POWER
+         * result[3] ist für die deviceList, "Type" ist resultType, "Register" ist resultReg
+         * result[4] ist der Eintrag für Channel, die vorbereiteten resulttype durchgehen 
+         * result[5] ist wenn es mehrere Channels gibt die einer einzigen Instanz zugeordnet sind, eine Instanz hat eine OID, aber immer auch mehrer Channels             
+         */
+
+        if ($found) 
+            {
+            $result[2]                = $resultType[0];                             // TYPEDEV
+            $result[3]["Type"]        = $resultType[0];
+            $result[3]["Register"]    = $resultReg[0];
+            $result[3]["RegisterAll"] = $registerNew;
+
+            if ($channels) 
+                {
+                foreach ($channels as $channel => $entry)
+                    {
+                    $channels[$channel]["TYPECHAN"]=$this->register5($entry)["TYPECHAN"];    
+                    }
+                $result[5] = $channels;
+                }
+            else $result[5] = ["unknown"];
+
+            $result[4]=$this->register4($resultType,$resultReg,$registerNew);
+
+            if ($outputVersion==false) return($result[2]);                          // TYPEDEV
+            elseif ($outputVersion==2) return ($result[1]);
+            elseif ($outputVersion==3) return ($result[3]);
+            elseif ($outputVersion==4) return ($result[4]);
+            elseif ($outputVersion==5) return ($result[5]);
+			else return ($result[0]);                                               // 0,1 ist nicht dabei, 0 ist simple Description
+            }
+        else 
+            {
+            if ($outputVersion>100) 
+                {
+                $result = "";
+                foreach ($registerNew as $entry) $result .= $entry." ";
+                return ($result);
+                }
+            else return (false);
+            }
+        }
+    
+    /* für einen CHANNEL gilt             
+     *              $resultType ist ein array mit einem oder mehreren TYPES: TYPE_SWITCH,TYPE_METER_POWER
+     *              $resultReg  ist ein array mit den dazu passenden Registern STATE und ENERGY und den Namen als Parameter
+     *              $registerNew vereint alle register und ein paar mehr
+     * es gilt auch das eine Instanz mehrere Channels haben kann, die sind dann etwas schwieriger zu finden. Wenn sie zum Beispiel wie bei der neuen HCU
+     *     gleich 6 mal den selben Namen aber unterschiedliche Identifier haben
+     *     bislang wurde nach Namen gesucht, umstellen auf Identifier, die werden vom user nicht geändert !!!
+     */
+    private function register4($resultType,$resultReg,$registerNew)
+        {
+        $first=true;
+        $result["TYPECHAN"]    = "";         
+        foreach ($resultType as $index => $type)            // normalerweise wird nur [0] befüllt, wenn mehrere Register Sets verfügbar auch mehrere
+            {
+            if ($first) $first=false;
+            else $result["TYPECHAN"] .= ",";
+            $result["TYPECHAN"] .= $type;
+            $result[$type]   = $resultReg[$index];
+            }
+        $result["RegisterAll"] = $registerNew;
+        return($result);
+        }
+
+    private function register5($channel)
+        {
+        $first=true;
+        $result["TYPECHAN"]    = "";         
+        foreach ($channel as $index => $type)            // normalerweise wird nur [0] befüllt, wenn mehrere Register Sets verfügbar auch mehrere
+            {
+            if ($index=="RegisterAll") continue;
+            if ($first) $first=false;
+            else $result["TYPECHAN"] .= ",";
+            $result["TYPECHAN"] .= $index;
+            }
+        return($result);
+        }
+
+    private function registernew($register)                 // Struktur aufbauen aus HomematicHCU identifiern
+        {
+	    foreach ($register as $index => $value)
+		    {
+            $values=explode("_",$value);            // CHANNEL, DEVIVE TYPE, NAME
+            $count=count($values);
+            if ($count<3) echo "HomematicHCUDeviceType, error, identifier value not as expected with 3 parts : $value \n";
+            elseif ($count>3)     
+                {
+                // welche Zusammenlegen  0,1..n-1,n
+                $name=$values[$count-1];
+                $channel=$values[0];
+                $type=""; $first=true;
+                for ($i=1;$i<($count-1);$i++) 
+                    {
+                    if ($first)
+                        {
+                        $first=false;
+                        $type = $values[$i];
+                        }
+                    else $type .= "_".$values[$i];
+                    }
+                $registerNew[$type][$channel][$name]=$index;
+                }
+            else $registerNew[$values[1]][$values[0]][$values[2]]=$index;
+			} 
+        return ($registerNew);
+        }
 
     /*********************************
      * DeviceManagement::getHomematicHMDevice
@@ -3006,12 +3287,19 @@ class DeviceManagement_HomematicHCU extends DeviceManagement
                 {
                 /* Devices 
                  * for Homematic CCU items there was matrix which instances are useful, getHomematicHMDevice
-                 * for HomeMatic HCU items a useful Type ia allready delivered
+                 * for HomeMatic HCU items a useful Type is allready delivered
                  */
-                case "PLUGABLE_SWITCH_MEASURING":
+                case "PLUGABLE_SWITCH_MEASURING":               // eine Steckdose
                     if ($debug) echo "   Component ".str_pad($item["instanceID"],8).str_pad($item["Name"],25).str_pad($item["DeviceType"],20).str_pad($item["Type"],20)."\n";
                     $this->itemslist[$oid]["TypeDev"]="TYPE_SWITCH";
-                    break;                
+                    break;  
+                case "PUSH_BUTTON_6":                           // ein 6fach Taster
+                    if ($debug) echo "   Component ".str_pad($item["instanceID"],8).str_pad($item["Name"],25).str_pad($item["DeviceType"],20).str_pad($item["Type"],20)."\n";
+                    $this->itemslist[$oid]["TypeDev"]="TYPE_BUTTON";
+                case "MOTION_DETECTOR_PUSH_BUTTON":             // ein Einbau Bewegungsmelder mit einem Taster (oben/unten)
+                    if ($debug) echo "   Component ".str_pad($item["instanceID"],8).str_pad($item["Name"],25).str_pad($item["DeviceType"],20).str_pad($item["Type"],20)."\n";
+                    $this->itemslist[$oid]["TypeDev"]="TYPE_MOTION";                    
+                    break;
                 default:
                     echo "DeviceManagement_HomematicHCU::createItemlist, warning, do not know key \"".$item["Type"]."\" (".$item["DeviceType"].")\n";
                     print_r($item);

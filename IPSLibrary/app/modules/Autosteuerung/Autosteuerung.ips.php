@@ -447,6 +447,7 @@ if ($_IPS['SENDER']=="TimerEvent")
 	switch ($_IPS['EVENT'])
 		{
         case $tim5ID:                   // alle 30 Minuten, Wetterinfos einlesen
+            $ar->doStateEngineControl();        
             if ($ar->getHeatingMode())
                 {
                 $heatinghours = $ar->heatingTime();
@@ -465,8 +466,8 @@ if ($_IPS['SENDER']=="TimerEvent")
 
                     if ($ar->checkHeatingOperationMode())
                         {
-                        $powerFireMeans=$ar->calcFirePower($ar->heatingPowerID,$hours);
-                        SetValue($ar->waterPowerID,$powerWaterMeans);     // in kW          // könnte auch setWaterPower heissen
+                        //$powerFireMeans=$ar->calcFirePower($ar->heatingPowerID,$hours);
+                        //SetValue($ar->waterPowerID,$powerWaterMeans);     // in kW          // könnte auch setWaterPower heissen
                         }
                     }
                 }
@@ -485,6 +486,12 @@ if ($_IPS['SENDER']=="TimerEvent")
             SetValue($outdoorID,$temp);        
             break;            
         case $tim3ID:                   // alle 60 Sekunden aufrufen 
+            //AutosteuerungRegler
+            $ar->processOnTimer();
+            $ar->processStateEngine();
+            $html=$ar->doStatus();
+            SetValue($ar->heatingStatus,$html);
+
             $changesDetected=$auto->statusMonitorSteuerung($debug);            //true für Debug
             $configZutritt = $operate->Zutritt(false,$debug);                                       // wenn keine function Autosteuerung_Zutritt vorhanden, return false
              if ($configZutritt) SetValue( $StatusAnwesenheitID,$configZutritt["PRESENCE"]);
@@ -733,18 +740,26 @@ if ($_IPS['SENDER']=="Execute")
     
     if ($ar->getHeatingMode())
         {
-        $time=$ar->heatingTime();
-        if ($time)
+        $heatinghours = $ar->heatingTime();
+        echo "Brenner Betrieb seit $heatinghours Stunden. 0 wenn aus.\n";        
+        $powerWater=$ar->heatingPower();                // Heizleistung wird alle 5 Minuten berechnet, hier eigentlich doppelt 
+        if ($powerWater) 
             {
+            echo "Aktuelle Heizleistung, Abgabe an die Räume:  $powerWater kW   ($heatingPowerID)\n";
+            $hours=5;               // to integrate
+            if ($heatinghours<$hours) $hours=$heatinghours;
 
-            }
-        $power=$ar->heatingPower();
-        if ($power) 
-            {
-            echo "Aktuelle Heizleistung, Abgabe an die Räume:  $power kW  (".$ar->heatingPowerID.")\n";
-            //SetValue($heatingPowerID,$power);     // in kW 
+            $powerWaterMeans=$ar->calcWaterPower($ar->heatingPowerID,$hours);
+            echo "Aktuelle Heizleistung gemittelt, Abgabe an die Räume:  $powerWaterMeans kW   ($ar->waterPowerID)\n";
+            if ($ar->checkHeatingOperationMode())
+                {
+                //$powerFireMeans=$ar->calcFirePower($ar->firePowerID,$hours);
+                //echo "Aktuelle Brennerleistung gemittelt, Abgabe an die Räume:  $powerFireMeans kW   ($ar->firePowerID)\n";                
+
+                }
             }
         }
+    $ar->processStateEngine(true);
 
     $changesDetected=$auto->statusMonitorSteuerung(true);            //true für Debug
 	

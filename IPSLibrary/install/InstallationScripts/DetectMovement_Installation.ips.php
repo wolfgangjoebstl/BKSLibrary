@@ -75,7 +75,7 @@
     $dosOps = new dosOps();
     $dosOps->setMaxScriptTime(400); 
 	$startexec=microtime(true);
-    $installModules=false;
+    $installModules=false;                      // nicht hier
     $debug = false;    
 
 	/****************************************************************************************************************/

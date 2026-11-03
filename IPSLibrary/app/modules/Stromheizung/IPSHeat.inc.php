@@ -163,7 +163,7 @@
 	function IPSHeat_SetSwitchByName($lightName, $value, $debug=false) {
 		$lightManager = new IPSHeat_Manager($debug);
 		$switchId = $lightManager->GetSwitchIdByName($lightName);
-		$lightManager->SetValue($switchId, $value);
+		$lightManager->SetValue($switchId, $value, $debug);
 	}
 
 	/**

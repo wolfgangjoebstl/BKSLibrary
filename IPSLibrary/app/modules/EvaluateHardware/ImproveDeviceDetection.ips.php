@@ -51,7 +51,8 @@
 
     $startexec=microtime(true);
     $executeExecute=true;                  // false den Execute Teil nicht ausführen, wie wenn Webfront aufgerufen wird
-    $debug=false;
+    if ($_IPS['SENDER']=="Execute") $debug=true;                // Ausgabe welche Routine bei einem Webfront Control Request verwendet wird
+    else $debug=false;
 
     /***************************************************************************
      * 
@@ -97,6 +98,7 @@
 	$CategoryIdDataCC     = $moduleManagerCC->GetModuleCategoryID('data');
     $hardwareStatusCat      = IPS_GetObjectIDByName("HardwareStatus",$CategoryIdDataCC);
     $valuesDeviceTableID    = IPS_GetObjectIDByName("ValuesTable", $hardwareStatusCat);	
+    $messagesDeviceTableID    = IPS_GetObjectIDByName("MessagesTable", $hardwareStatusCat);	
     $actionDeviceTableID    = IPS_GetObjectIDByName("ShowTablesBy", $hardwareStatusCat);
     
 	$CategoryIdApp      = $moduleManager->GetModuleCategoryID('app');
@@ -124,7 +126,6 @@
 	IPSUtils_Include ("IPSModuleManager.class.php","IPSLibrary::install::IPSModuleManager");
 
     $dosOps = new dosOps();
-    $debug=true;                    // Ausgabe welche Routine bei einem Webfront Control Request verwendet wird
 
     /* gleiche Funktion wie Evaluate_Overview */
 
@@ -148,8 +149,15 @@
 
     	$debug2=false;
 		$testMovement = new TestMovement($debug2);
-        $testMovement->syncEventList($debug2);       // speichert eventList und eventListDelete, vorher Teil des Constructs, mittlerweile gibt es zwei Varianten, eine genauere
-
+        $errorlist=$testMovement->syncEventList($debug2);       // speichert eventList und eventListDelete, vorher Teil des Constructs, mittlerweile gibt es zwei Varianten, eine genauere
+        $html = "";
+        $html .= "<table>";
+        foreach ($errorlist as $eventID => $message)
+            {
+            $html .= "<tr><td>$eventID</td><td>$message</td></tr>";
+            }
+        $html .= "</table>";
+        SetValue($messagesDeviceTableID,$html);
         /* verwendet für actionSortMessageTableID : getEventListfromIPS, getComponentEventListTable auch in Execute
          * schöne Tabelle mit Spalten #, OID, NAme, ObjektID, Objektpfad, Component, Module, LastRun, Pfad, Type, Script 
          */

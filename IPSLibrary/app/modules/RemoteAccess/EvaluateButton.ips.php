@@ -10,7 +10,7 @@ Include(IPS_GetKernelDir()."scripts\IPSLibrary\AllgemeineDefinitionen.inc.php");
 IPSUtils_Include ("RemoteAccess_Configuration.inc.php","IPSLibrary::config::modules::RemoteAccess");
 IPSUtils_Include ("RemoteAccess_class.class.php","IPSLibrary::app::modules::RemoteAccess");
 
-$debug=false;
+$debug=true;
 
 /******************************************************
 
@@ -36,7 +36,7 @@ $debug=false;
         {
         IPSUtils_Include ('IPSModuleManager.class.php', 'IPSLibrary::install::IPSModuleManager');
 
-        echo 'ModuleManager Variable not set --> Create "default" ModuleManager';
+        if ($debug) echo "ModuleManager Variable not set --> Create \"default\" ModuleManager\n";
         $moduleManager = new IPSModuleManager('RemoteAccess',$repository);
         }
 
@@ -58,14 +58,14 @@ $debug=false;
         echo "\n";
 
         echo "Folgende Module werden von RemoteAccess bearbeitet:\n";
-        if (isset ($installedModules["IPSLight"])) { 			echo "  Modul IPSLight ist installiert.\n"; } else { echo "Modul IPSLight ist NICHT installiert.\n"; }
+        if (isset ($installedModules["IPSLight"])) { 			echo "  Modul IPSLight        ist installiert.\n"; } else { echo "Modul IPSLight ist NICHT installiert.\n"; }
         if (isset ($installedModules["IPSPowerControl"])) { 	echo "  Modul IPSPowerControl ist installiert.\n"; } else { echo "Modul IPSPowerControl ist NICHT installiert.\n";}
-        if (isset ($installedModules["IPSCam"])) { 				echo "  Modul IPSCam ist installiert.\n"; } else { echo "Modul IPSCam ist NICHT installiert.\n"; }
+        if (isset ($installedModules["IPSCam"])) { 				echo "  Modul IPSCam          ist installiert.\n"; } else { echo "Modul IPSCam ist NICHT installiert.\n"; }
         if (isset ($installedModules["OperationCenter"])) { 	echo "  Modul OperationCenter ist installiert.\n"; } else { echo "Modul OperationCenter ist NICHT installiert.\n"; }
-        if (isset ($installedModules["RemoteAccess"])) { 		echo "  Modul RemoteAccess ist installiert.\n"; } else { echo "Modul RemoteAccess ist NICHT installiert.\n"; }
-        if (isset ($installedModules["LedAnsteuerung"])) { 	echo "  Modul LedAnsteuerung ist installiert.\n"; } else { echo "Modul LedAnsteuerung ist NICHT installiert.\n";}
-        if (isset ($installedModules["DENONsteuerung"])) { 	echo "  Modul DENONsteuerung ist installiert.\n"; } else { echo "Modul DENONsteuerung ist NICHT installiert.\n";}
-        if (isset ($installedModules["DetectMovement"])) { 	echo "  Modul DetectMovement ist installiert.\n"; } else { echo "Modul DetectMovement ist NICHT installiert.\n";}
+        if (isset ($installedModules["RemoteAccess"])) { 		echo "  Modul RemoteAccess    ist installiert.\n"; } else { echo "Modul RemoteAccess ist NICHT installiert.\n"; }
+        if (isset ($installedModules["LedAnsteuerung"])) {    	echo "  Modul LedAnsteuerung  ist installiert.\n"; } else { echo "Modul LedAnsteuerung ist NICHT installiert.\n";}
+        if (isset ($installedModules["DENONsteuerung"])) { 	    echo "  Modul DENONsteuerung  ist installiert.\n"; } else { echo "Modul DENONsteuerung ist NICHT installiert.\n";}
+        if (isset ($installedModules["DetectMovement"])) { 	    echo "  Modul DetectMovement  ist installiert.\n"; } else { echo "Modul DetectMovement ist NICHT installiert.\n";}
         echo "\n";
         }
 
@@ -97,7 +97,7 @@ $debug=false;
 
         //$result = $componentHandling->installComponentFull(deviceList(),["TYPECHAN" => "TYPE_CONTACT","REGISTER" => "CONTACT"],'IPSComponentSensor_Motion','IPSModuleSensor_Motion,',$commentField, true);				/* true ist Debug, Bewegungsensoren */
         //print_r($result);
-        $result = $componentHandling->installComponentFull(deviceList(),["TYPECHAN" => "TYPE_BUTTON"],'IPSComponentSensor_Remote','IPSModuleSensor_Remote,',$commentField, true);				/* true ist Debug, Bewegungsensoren */
+        $result = $componentHandling->installComponentFull(deviceList(),["TYPECHAN" => "TYPE_BUTTON"],'IPSComponentSensor_Remote','IPSModuleSensor_Remote,',$commentField, $debug);				/* true ist Debug, Bewegungsensoren */
         
         //$result = $componentHandling->getComponent(deviceList(),["TYPECHAN" => "TYPE_BUTTON"],"Array",true);				/* true ist Debug, Bewegungsensoren */
         print_r($result);

@@ -5936,7 +5936,8 @@ class TestMovement extends DetectEventListHandler
             }
 
 		//$scriptId  = IPS_GetObjectIDByIdent('IPSMessageHandler_Event', IPSUtil_ObjectIDByPath('Program.IPSLibrary.app.core.IPSMessageHandler'));
-        $eventlist = $this->getEventListByScriptId($scriptId);                    // alle Events die diesem Script zugeordnet sind
+        $eventlist = $this->getEventListByScriptId($scriptId,true);                    // alle Events die diesem Script zugeordnet sind
+        $errorlist = $this->errorlist;
 
         foreach ($eventlist as $i => $event)
             { 
@@ -6088,6 +6089,7 @@ class TestMovement extends DetectEventListHandler
                 }
             }
         // return ($this->eventlistDelete);      // kein return von einem construct
+        return ($errorlist);
         }
 
     /* getComponentEventListTable
@@ -6424,7 +6426,7 @@ class TestMovement extends DetectEventListHandler
 class DetectEventListHandler extends DetectEventHandler
 	{
 	
-	public $eventlist;          // for object oriented part
+	public $eventlist,$errorlist;          // for object oriented part
 
 	public $eventlistDelete;
     protected $eventConfigurationAuto=array();
@@ -6498,13 +6500,15 @@ class DetectEventListHandler extends DetectEventHandler
 
     /* DetectEventListHandler::getEventListByScriptId
      * eventliste erzeugen aus Liste aller Events die einem Script zugeordnet sind
-     * check ob Name event stimmt
-     * check ob der Parent des Events das Script ist 
-     * check ob der Name des Events mit der Triggervariable zusammenpasst
-     * check ob es die Triggervariable noch gibt, sonst nicht übernehmen
+     *  check ob Name event stimmt
+     *  check ob der Parent des Events das Script ist 
+     *  check ob der Name des Events mit der Triggervariable zusammenpasst
+     *  check ob es die Triggervariable noch gibt, sonst nicht übernehmen
+     * aufgerufen von syncEventList
      */
-    public function getEventListByScriptId($scriptId)
+    public function getEventListByScriptId($scriptId,$collectErrors=false)
         {
+        $errors=array();
         if ($this->debug) echo "Script $scriptId EventListe ausgeben:  \n";
         $eventlist=array(); $eventlistordered=array();
         $events=IPS_GetScriptEventList($scriptId);          // Variablenveränderungen die einem Script zugeordnet sind
@@ -6516,9 +6520,16 @@ class DetectEventListHandler extends DetectEventHandler
 			$eventID_str=substr($name,Strpos($name,"_")+1,10);
 			$eventID=(integer)$eventID_str;
 			if (substr($name,0,1)=="O")	;								// sollte mit O anfangen
-            else echo "   Fehler getEventListByScriptId $eventOid, Name falsch.\n";
-            
-            if (IPS_ObjectExists($eventID)==false) echo "   Fehler getEventListByScriptId $eventOid, Event Trigger Variable existiert nicht. Manuell loeschen in IPS_MessageHandler_Event\n"; 
+            else 
+                {
+                if ($collectErrors===false) echo "   Fehler getEventListByScriptId $eventOid, Name falsch.\n";
+                $errors[$eventOid]="$eventID, Name falsch";
+                }
+            if (IPS_ObjectExists($eventID)==false) 
+                {
+                if ($collectErrors===false) echo "   Fehler getEventListByScriptId $eventOid, Event Trigger Variable existiert nicht. Manuell loeschen in IPS_MessageHandler_Event\n";
+                $errors[$eventOid]="$eventID, Event Trigger Variable existiert nicht. Manuell loeschen in IPS_MessageHandler_Event"; 
+                }
             else
                 {
                 $eventlist[$i]["OID"]=$eventOid;	            //die OID des Events			
@@ -6544,7 +6555,8 @@ class DetectEventListHandler extends DetectEventHandler
 
                 if ($event["TriggerVariableID"] != $eventID) 
                     {
-                    echo "   Fehler getEventListByScriptId $eventOid, Event Trigger Variable stimmt nicht mit dem Namen zusammen \n";
+                    if ($collectErrors===false) echo "   Fehler getEventListByScriptId $eventOid, Event Trigger Variable stimmt nicht mit dem Namen zusammen \n";
+                    $errors[$eventOid]="$eventID, Event Trigger Variable stimmt nicht mit dem Namen zusammen";
                     $eventlist[$i]["EventID"]=$event["TriggerVariableID"]; 
                     }
                 if (IPS_GetParent($eventOid) !== $scriptId) echo "    Fehler getEventListByScriptId $eventOid, Ort falsch, Parent nicht $scriptId \n";	
@@ -6552,7 +6564,7 @@ class DetectEventListHandler extends DetectEventHandler
                 }
             }
         foreach ($eventlist as $entry) $eventlistordered[$entry["EventID"]]=$entry;
-
+        if ($collectErrors) $this->errorlist=$errors;
         $this->eventlist=$eventlistordered;
         return $eventlist;
         }

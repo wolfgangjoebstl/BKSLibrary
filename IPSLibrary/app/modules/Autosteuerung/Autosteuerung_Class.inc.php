@@ -4968,6 +4968,8 @@ class Autosteuerung
                 break;	
 			case "ON#COLOR":                    
 			case "ON#LEVEL":
+                // einschalten und gleichzeitig eine Farbe oder einen Level einstellen, geht nahtlos weiter mit dem Begfehl darunter
+                //echo "    --> ".$Befehl0." Befehl erkannt ....\n"; $debug=true;
 				$result["NAME_EXT"]=strtoupper(substr($befehl[0],strpos($befehl[0],"#"),10));                               // Gemeinschaftsbefehl, hier nur aus dem Befehl rausfinden ob #COLOR oder #LEVEL den Aufruf verursacht hat und NAME_EXT so setzen
 				$name_ext="#".ucfirst(strtolower(strtoupper(substr($befehl[0],strpos($befehl[0],"#")+1,10))));              // Ein Color oder Level daraus machen und den Wert des Registers herausfinden
 				$ergebnis=$this->getIdByName($result["NAME"].$name_ext);                                                    // und auswerten
@@ -5060,6 +5062,21 @@ class Autosteuerung
                         case "END":
                             /* für die IPSLight/Heat Programmabarbeitung, bekannten Wert übernehmen */
                             $result["ON"]=$value_on;
+                            break;
+                        case "DAYLIGHT":
+                            $daylevelID         = IPS_GetObjectIDByName("DayLevel",      $this->CategoryId_Global);              //  in %, direkt wert für Level
+                            if ($daylevelID)
+                                {
+                                $level=GetValue($daylevelID);
+                                if ($debug) 
+                                    {
+                                    echo "Aktueller Wert für Level : ".GetValueIfFormatted($daylevelID)."\n"; 
+                                    //print_r($result);
+                                    }                       
+                                }
+                            else $level=80;
+                            $result["ON"]="TRUE";
+                            $result["VALUE_ON"]=$level;                
                             break;
 						default:
 							$result["ON"]="TRUE";
@@ -5239,7 +5256,7 @@ class Autosteuerung
 				$result["ENVEL"]=(integer)$befehl[1];
 				break;
 			case "LEVEL":
-				$this->evalCom_LEVEL($befehl,$result);      // erzeugt result[LEVEL], Befehl vergleichbar mit ON#LEVEL:95, aber ohne ON, OFF Auswertung
+				$this->evalCom_LEVEL($befehl,$result,$debug);      // erzeugt result[LEVEL], Befehl vergleichbar mit ON#LEVEL:95, aber ohne ON, OFF Auswertung
 				break;
 			case "MONITOR":
 				$this->evalCom_MONITOR($befehl,$result);    // erzeugt result[MONITOR]
@@ -5755,17 +5772,17 @@ class Autosteuerung
      * es gibt noch keine Konvertierung
      */
 
-	private function evalCom_LEVEL(&$befehl,&$result)
+	private function evalCom_LEVEL(&$befehl,&$result,$debug=false)
 		{
 		$Befehl1=trim(strtoupper($befehl[1]));
-        echo "evalCom_LEVEL $Befehl1 \n";
+        if ($debug) echo "evalCom_LEVEL $Befehl1 \n";
 		switch ($Befehl1)
 			{
 			case "VALUE":
 				$result["LEVEL"]=(integer)$result["STATUS"];
 				break;
             case "PPM":
-                echo "    PPM, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";
+                if ($debug) echo "    PPM, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";
                 $value=$result["STATUS"];
                 $result["NAME_EXT"]="#COLOR";                                   // NAME_EXT manuell setzen, muss nicht Teil von Befehl name:  sein
                 $result["ON"]="TRUE";                                           // sonst wird nichts gemacht
@@ -5777,7 +5794,7 @@ class Autosteuerung
                 $result["LEVEL"]=(integer)$result["STATUS"];
                 break;
             case "BRIGHTNESS":
-                echo "    BRIGHTNESS, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";  
+                if ($debug) echo "    BRIGHTNESS, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";  
                 $value=$result["STATUS"];
                 $result["NAME_EXT"]="#LEVEL";                                   // NAME_EXT manuell setzen, muss nicht Teil von Befehl name:  sein
                 $result["ON"]="TRUE";                                           // sonst wird nichts gemacht
@@ -5790,7 +5807,7 @@ class Autosteuerung
                 $result["LEVEL"]=(integer)$result["STATUS"];
                 break;         
             case "ILLUMINATION":
-                echo "    ILLUMINATION, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";  
+                if ($debug) echo "    ILLUMINATION, Es wird der Wert \"".$result["STATUS"]."\" von ".$result["SOURCEID"]." übergeben.\n";  
                 $value=$result["STATUS"];
                 $result["NAME_EXT"]="#LEVEL";                                   // NAME_EXT manuell setzen, muss nicht Teil von Befehl name:  sein
                 $result["ON"]="TRUE";                                           // sonst wird nichts gemacht
@@ -5811,12 +5828,16 @@ class Autosteuerung
                 if ($daylevelID)
                     {
                     $level=GetValue($daylevelID);
-                    echo "Aktueller Wert für Level : ".GetValueIfFormatted($daylevelID)."\n";                        
+                    if ($debug) 
+                        {
+                        echo "Aktueller Wert für Level : ".GetValueIfFormatted($daylevelID)."\n"; 
+                        //print_r($result);
+                        }                       
                     }
                 else $level=80;
                 $result["NAME_EXT"]="#LEVEL";                                   // NAME_EXT manuell setzen, muss nicht Teil von Befehl name:  sein
 				$result["VALUE_ON"]=$level;                
-                $result["ON"]="TRUE";                                           // sonst wird nichts gemacht
+                //$result["ON"]="TRUE";                                           // sonst wird nichts gemacht
                 $result["LEVEL"]=(integer)$result["STATUS"];                
                 break;
 			default:
@@ -8113,6 +8134,13 @@ abstract class AutosteuerungFunktionen
 class Calculations
     {
 
+    protected $events=array();
+
+    public function __construct()
+        {
+
+        }
+
     /* Calculations::damping
      * data serie damp with tau in hours, gets more smooth but also delayed
      */
@@ -8122,6 +8150,7 @@ class Calculations
         $index=0; $first=true;
         $tauSekunden = $tauStunden * 3600;
         $displayTime=time()-4*24*60*60; $displayData=false;
+
         foreach ($data as $index=>$value)         // gedaempften verlauf erzeugen
             {
             $actTime=$value["TimeStamp"];
@@ -8136,11 +8165,26 @@ class Calculations
             else
                 {
                 $dt = $value["TimeStamp"] - $oldtime;
+                $dv = $value["Value"] - $tempGedaempft;
+                if ($value["Value"]>0) $dvpct = round(abs($dv/$value["Value"]*100),0);
+                else $dvpct=100;
+                if ($dvpct>20) 
+                    {
+                    if ($debug) echo str_pad($index,3)."   ".date("d.m.Y H:i:s",$actTime)."   ".str_pad($value["Value"]." ",15)." -->  detected event $dt secs $dv $dvpct \n";
+                    $tempGedaempft = $tempGedaempft + $dv; 
+                    $dvregistered=$dv;
+                    $dv=0;
+                    $item=array();
+                    $item["TimeStamp"]=$actTime; 
+                    $item["Value"]=$dvregistered;
+                    $item["Type"]="unexpected change";
+                    $this->event[]=$item;
+                    }                
                 // PT1-Filter Glättungskoeffizient Alpha: Alpha = 1 - e^(-dt / Tau)
                 $alpha = 1 - exp(-$dt / $tauSekunden);
                 // Formel: T_neu = T_alt + Alpha * (T_aktuell - T_alt)
                 $tempGedaempft = $tempGedaempft + $alpha * ($value["Value"] - $tempGedaempft);
-                if (($actTime>$displayTime) && ($displayData)) echo str_pad(round($tempGedaempft,2)." °C ",12);
+                if (($actTime>$displayTime) && ($displayData)) echo str_pad(round($tempGedaempft,2)."  ",12);
                 $temp[$index]["Value"]=$tempGedaempft;
                 $temp[$index]["TimeStamp"]=$actTime;
                 }
@@ -8152,12 +8196,17 @@ class Calculations
         return ($temp);
         }
 
+    public function getEvent()
+        {
+        return ($this->event);
+        }
+
 
     /* Calculations::lasttime
      * reads a time serie and looks for an approbriate value to find the difference of vaues between the given time span
      * one value a day adjustment, if the value is the same or the span becomes too short. expand the series slightly by prev value
      */
-    function lasttime($liter,$targettime,$debug=false)
+    function lasttime($liter,$targettime,$event=array(),$debug=false)
         {
         $first=true; 
         $start=false; $found=false; $actual=false;
@@ -8178,21 +8227,32 @@ class Calculations
                 if ($entry["TimeStamp"]>$targettime) 
                     {
                     $start=$entry["Value"];
+                    $startTime=$entry["TimeStamp"];                    
                     //if ($debug) echo "found on ".date("d.m.Y H:i",$entry["TimeStamp"]);
                     if ($debug) echo "found, delay deviation ".nf($entry["TimeStamp"]-$targettime,"s");
                     $found=true;
                     if (($entry["TimeStamp"]-$targettime)>(4*60*60))
                         {
                         if ($debug) echo " bigger than 4 hours, do prev value";
-                        $start=$prev;
+                        $start=$prev; 
+                        $startTime=$prevTime;
                         $actual=$entry["Value"];
                         }
                     if ( $debug && ($debug<2)) echo "\n";
                     }
                 $prev=$entry["Value"];
+                $prevTime=$entry["TimeStamp"];                
                 }
             if ($debug>1) echo "\n";
             }
+        foreach ($event as $entry)
+            {
+            if ($entry["TimeStamp"]>$startTime) 
+                {
+                if ($debug) echo "Event found in periode ".json_encode($entry)."\n";
+                $start = $start + $entry["Value"];
+                }
+            }            
         return ([$actual,$start]);
         }
     }
@@ -8453,9 +8513,15 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
             }
         }
 
+    public function getGasolineID()
+        {
+        return ($this->gasolineID);
+        }
    
     /* AutosteuerungRegler::doStatus
      * Anzeige als html, nette Darstellung oder als Start eine Tabelle
+     * Input aus der Config und doInnenStatistics
+     * Aufruf in Autosteuerung alle 60 Sekunden
      *
      *      stateTimerValueID       Timer
      */
@@ -8600,106 +8666,6 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
 
         //print_R($variable);
         SetValue($this->stateTimerStatusID,GetValue($this->stateTimerStatusID));            // Update every 30 Minutes, detection of Midnight uses this value
-        }
-
-     public function doStatistics($debug=false)
-        {
-        $ergebnis = array();
-
-        // Tankanzeige etc.
-        $reglerConf = $this->getConfigHeating();
-        if ($debug>1)  { echo "Autosteuerung Regler Configuration:\n"; print_r($reglerConf); }
-        $tanklevelId=$reglerConf["tanklevel"];
-        $tanklevel = GetValue($tanklevelId);
-        $ergebnis["Tanklevel"]["Raw"]=$tanklevel;
-        echo "   Tanklevel ($tanklevelId)      : $tanklevel Liter (aktueller Messwert von Anzeige, ungefiltert)\n";
-        $oelverbrauchID=$this->gasolineID;
-        $liters=GetValue($oelverbrauchID);
-        $ergebnis["Gasoline"]["Total"]=$liters;
-        echo "   Oelheizung aktuell verbraucht : $liters Liter (geschätzt von Brenner Laufzeit)\n";
-
-        /* Tages und Wochenverbauch, tagesaktuell
-        * Tageswerte in das Archiv, not counted
-        * Auswertung in eine html Tabelle
-        */
-
-        $energyID = $energyID = $reglerConf["energy"];
-
-        $archiveOps = new archiveOps(); 
-        $config=array();
-        $config["StartTime"]=time()-8*24*60*60;                // kann Unixtime und string Time, viele Energiewerte
-        $energy=$archiveOps->getValues($energyID,$config);
-        $gasoline=$archiveOps->getValues($oelverbrauchID,$config);
-        $config["StartTime"]=time()-60*24*60*60;               // lange Historie für genaue Werte 
-        $config["cleanupData"]["Range"]["max"]=6000; $config["cleanupData"]["Range"]["min"]=100;
-        $resultAll = $archiveOps->getValues($tanklevelId,$config); 
-        $result=$resultAll["Values"];
-        $ca = new Calculations;
-        $liter = $ca->damping($result,5*24);        // in Stunden
-
-        // herausrechnen, aktueller Stand, Verbrauch pro Woche   //Gesamt/Monatsverbrauch direkt aus dem Tanklevel, Ungenauigkeit ca +/- 1cm  ca. 80l
-        //print_r($liter);
-
-        // Verbrauch 1 Woche und aktueller Wert
-        $targettime=time()-7*24*60*60;
-        echo "\n";
-
-        // incoming energy parameters tank level estimated, gasoline calc, energy consumed
-        [$actual,$start]=$ca->lasttime($liter,$targettime);  
-        $consumption =  round(abs($actual-$start),1); 
-        echo "   Tanklevel,        Wert vor 1 Woche ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
-        $ergebnis["Tanklevel"]["Actual"]=round($actual,0);
-        $ergebnis["Tanklevel"]["Week"]=$consumption;
-
-        [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);  
-        $consumption =  round(abs($actual-$start),1);  
-        echo "   Ölverbrauch,      Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
-        $ergebnis["Gasoline"]["Week"]=$consumption;
-
-        [$actual,$start]=$ca->lasttime($energy["Values"],$targettime);    
-        $consumption =  round(abs($actual-$start),3);  
-        echo "   Energieverbrauch, Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch $consumption kWh \n";
-        $ergebnis["Energy"]["Actual"]=round(GetValue($energyID),3);
-        $ergebnis["Energy"]["Week"]=$consumption;
-
-        // Verbrauch 1 Tag und aktueller Wert
-        $targettime=time()-1*24*60*60;
-        echo "\n";
-
-        // incoming energy parameters tank level estimated, gasoline calc, energy consumed
-        [$actual,$start]=$ca->lasttime($liter,$targettime); 
-        $consumption = round(abs($actual-$start),1) ;  
-        echo "   Tanklevel,        Wert vor 1 Tag ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
-        $ergebnis["Tanklevel"]["Day"]=$consumption;
-
-        [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);   
-        $consumption = round(abs($actual-$start),1) ; 
-        echo "   Ölverbrauch,      Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
-        $ergebnis["Gasoline"]["Day"]=$consumption;
-
-        [$actual,$start]=$ca->lasttime($energy["Values"],$targettime); 
-        $consumption = round(abs($actual-$start),3);    
-        echo "   Energieverbrauch, Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption kWh \n";
-        $ergebnis["Energy"]["Day"]=$consumption;
-
-        $html  = "";
-        $html .= "<table><tr>";
-        $html .= "<td>Tanklevel</td><td>".$ergebnis["Tanklevel"]["Raw"]."/".$ergebnis["Tanklevel"]["Actual"]." l</td>";
-        $html .= "<td>".$ergebnis["Tanklevel"]["Day"]." l</td>";
-        $html .= "<td>".$ergebnis["Tanklevel"]["Week"]." l</td>";
-        $html .= "</tr><tr>";
-        $html .= "<td>Gasoline</td><td>".$ergebnis["Gasoline"]["Total"]." l</td>";
-        $html .= "<td>".$ergebnis["Gasoline"]["Day"]." l</td>";
-        $html .= "<td>".$ergebnis["Gasoline"]["Week"]." l</td>";
-        $html .= "</tr><tr>";
-        $html .= "<td>Energy</td><td>".$ergebnis["Energy"]["Actual"]." kWh</td>";
-        $html .= "<td>".$ergebnis["Energy"]["Day"]." kWh</td>";
-        $html .= "<td>".$ergebnis["Energy"]["Week"]." kWh</td>";
-        $html .= "</tr>";
-        $html .= "</table>";        
-        $ergebnis["html"]=$html;
-
-        return($ergebnis);
         }
 
     /* AutosteuerungRegler::processOnTimer
@@ -9645,7 +9611,9 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         return($config);
         }
 
-
+    /* AutosteuerungRegler::doInnenStatistics
+     * aufgerufen von doStatus
+     */
     public function doInnenStatistics($debug=false)
         {
         $archiveOps = new archiveOps(); 
@@ -9760,6 +9728,140 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
 
 	}           // end of class
 	
+
+/*****************************************************************************************************
+ *
+ * extension for statistics, to get more overview of core functions
+ *
+ *
+ */
+class AutosteuerungReglerStatistics extends AutosteuerungRegler
+    {
+
+    /* Statistics, reports from available data
+     *
+     */
+
+    public function __construct($debug=false)
+        {
+	    $repository = 'https://raw.githubusercontent.com//wolfgangjoebstl/BKSLibrary/master/';
+		IPSUtils_Include ('IPSModuleManager.class.php', 'IPSLibrary::install::IPSModuleManager');
+		$moduleManager = new IPSModuleManager('Autosteuerung',$repository);            
+        $CategoryIdData     = $moduleManager->GetModuleCategoryID('data');
+    	$categoryId_Autosteuerung  = IPS_GetCategoryIDByName("Ansteuerung", $CategoryIdData);            // Unterfunktionen wie Stromheizung, Anwesenheitsberechnung sind hier
+        parent::__construct(); // Call the parent constructor  
+        $this->DoHeating($categoryId_Autosteuerung,$debug);
+        }
+
+    /* AutosteuerungReglerStatistics::doStatistics
+     * erzeugt ein array mit statistischen Auswertungen
+     * kombiniert mit einem html Table
+     * nutzt getConfigHeating,getGasolineID, archiveOps, Calculations
+     */
+    public function doStatistics($debug=false)
+        {
+        $ergebnis = array();
+
+        // Tankanzeige etc.
+        $reglerConf = $this->getConfigHeating();
+        if ($debug>1)  { echo "Autosteuerung Regler Configuration:\n"; print_r($reglerConf); }
+        $tanklevelId=$reglerConf["tanklevel"];
+        $tanklevel = GetValue($tanklevelId);
+        $ergebnis["Tanklevel"]["Raw"]=$tanklevel;
+        echo "   Tanklevel ($tanklevelId)      : $tanklevel Liter (aktueller Messwert von Anzeige, ungefiltert)\n";
+        $oelverbrauchID=$this->getGasolineID();
+        $liters=GetValue($oelverbrauchID);
+        $ergebnis["Gasoline"]["Total"]=$liters;
+        echo "   Oelheizung aktuell verbraucht : $liters Liter (geschätzt von Brenner Laufzeit)\n";
+
+        /* Tages und Wochenverbauch, tagesaktuell
+        * Tageswerte in das Archiv, not counted
+        * Auswertung in eine html Tabelle
+        */
+
+        $energyID = $energyID = $reglerConf["energy"];
+
+        $archiveOps = new archiveOps(); 
+        $config=array();
+        $config["StartTime"]=time()-8*24*60*60;                // kann Unixtime und string Time, viele Energiewerte
+        $energy=$archiveOps->getValues($energyID,$config);
+        $gasoline=$archiveOps->getValues($oelverbrauchID,$config);
+        $config["StartTime"]=time()-60*24*60*60;               // lange Historie für genaue Werte 
+        $config["cleanupData"]["Range"]["max"]=6000; $config["cleanupData"]["Range"]["min"]=100;
+        $resultAll = $archiveOps->getValues($tanklevelId,$config); 
+        $result=$resultAll["Values"];
+        $ca = new Calculations;
+        $liter = $ca->damping($result,5*24);        // in Stunden
+        $event = $ca->getEvent();
+        // herausrechnen, aktueller Stand, Verbrauch pro Woche   //Gesamt/Monatsverbrauch direkt aus dem Tanklevel, Ungenauigkeit ca +/- 1cm  ca. 80l
+        //print_r($liter);
+
+        // Verbrauch 1 Woche und aktueller Wert
+        $targettime=time()-7*24*60*60;
+        echo "\n";
+
+        // incoming energy parameters tank level estimated, gasoline calc, energy consumed
+        [$actual,$start]=$ca->lasttime($liter,$targettime,$event);  
+        $consumption =  round(abs($actual-$start),1); 
+        echo "   Tanklevel,        Wert vor 1 Woche ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
+        $ergebnis["Tanklevel"]["Actual"]=round($actual,0);
+        $ergebnis["Tanklevel"]["Week"]=$consumption;
+
+        [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);  
+        $consumption =  round(abs($actual-$start),1);  
+        echo "   Ölverbrauch,      Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
+        $ergebnis["Gasoline"]["Week"]=$consumption;
+
+        [$actual,$start]=$ca->lasttime($energy["Values"],$targettime);    
+        $consumption =  round(abs($actual-$start),3);  
+        echo "   Energieverbrauch, Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch $consumption kWh \n";
+        $ergebnis["Energy"]["Actual"]=round(GetValue($energyID),3);
+        $ergebnis["Energy"]["Week"]=$consumption;
+
+        // Verbrauch 1 Tag und aktueller Wert
+        $targettime=time()-1*24*60*60;
+        echo "\n";
+
+        // incoming energy parameters tank level estimated, gasoline calc, energy consumed
+        [$actual,$start]=$ca->lasttime($liter,$targettime,$event); 
+        $consumption = round(abs($actual-$start),1) ;  
+        echo "   Tanklevel,        Wert vor 1 Tag ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
+        $ergebnis["Tanklevel"]["Day"]=$consumption;
+
+        [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);   
+        $consumption = round(abs($actual-$start),1) ; 
+        echo "   Ölverbrauch,      Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
+        $ergebnis["Gasoline"]["Day"]=$consumption;
+
+        [$actual,$start]=$ca->lasttime($energy["Values"],$targettime); 
+        $consumption = round(abs($actual-$start),3);    
+        echo "   Energieverbrauch, Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption kWh \n";
+        $ergebnis["Energy"]["Day"]=$consumption;
+
+        $html  = "";
+        $html .= "<table><tr>";
+        $html .= "<td>Tanklevel</td><td>".$ergebnis["Tanklevel"]["Raw"]."/".$ergebnis["Tanklevel"]["Actual"]." l</td>";
+        $html .= "<td>".$ergebnis["Tanklevel"]["Day"]." l</td>";
+        $html .= "<td>".$ergebnis["Tanklevel"]["Week"]." l</td>";
+        $html .= "</tr><tr>";
+        $html .= "<td>Gasoline</td><td>".$ergebnis["Gasoline"]["Total"]." l</td>";
+        $html .= "<td>".$ergebnis["Gasoline"]["Day"]." l</td>";
+        $html .= "<td>".$ergebnis["Gasoline"]["Week"]." l</td>";
+        $html .= "</tr><tr>";
+        $html .= "<td>Energy</td><td>".$ergebnis["Energy"]["Actual"]." kWh</td>";
+        $html .= "<td>".$ergebnis["Energy"]["Day"]." kWh</td>";
+        $html .= "<td>".$ergebnis["Energy"]["Week"]." kWh</td>";
+        $html .= "</tr>";
+        $html .= "</table>";        
+        $ergebnis["html"]=$html;
+
+        return($ergebnis);
+        }
+
+
+    }
+
+
 /*****************************************************************************************************
  *
  * Anwesenheitssimulation in der Autosteuerung

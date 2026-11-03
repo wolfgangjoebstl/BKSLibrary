@@ -128,7 +128,7 @@
 			if ($lightId) echo "IPSHeat_Manager : IPSLight is depricated, deinstall soon.\n";
 
 			$this->ipsOps = new ipsOps();
-            $this->setConfiguration(false);         //donotupdateSwitch
+            $this->setConfiguration(true);         //donotupdateSwitch, true is no update
             $this->setHeatConfiguration();
             $this->setHeatGroupConfiguration();
             $this->setHeatProgramConfiguration();

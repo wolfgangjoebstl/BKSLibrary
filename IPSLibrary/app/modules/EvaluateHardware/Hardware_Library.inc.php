@@ -835,6 +835,11 @@ class Hardware
                     if (isset($channel["TYPECHAN"]))
                         {
                         /* es gibt Untergruppen im Typechan, also vorher aufteilen */
+                        if (is_array($channel["TYPECHAN"])) 
+                            {
+                            echo "Channel array detected.\n";
+                            print_r($deviceList[$name]);
+                            }
                         $typechans = explode(",",$channel["TYPECHAN"]);
                         foreach ($typechans as $typechan)
                             {                    
@@ -1385,17 +1390,64 @@ class HardwareHomematicHCU extends Hardware
      *
      * DeviceList wird nicht abgeändert
      * verwendet einheitlich getHomematicDeviceType
+     *
+     * neues HCU Format, Eintraege sehen so aus:
+            [DatapointCreationMode] => 0
+            [DatapointWhitelistTree] => [{"Channel":"DEVICE_BASE","id":1,"parent":0,"Create":"","Field":""},
+                                                    {"Create":false,"Field":"bootedRecently","id":3,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"coProFaulty","id":4,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"coProRestartNeeded","id":5,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"coProUpdateFailure","id":6,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"configPending","id":7,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"deviceId","id":8,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"deviceOverheated","id":9,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"deviceOverloaded","id":10,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"devicePowerFailureDetected","id":11,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"deviceUndervoltage","id":12,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"dutyCycle","id":13,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"functionalChannelType","id":14,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"groupIndex","id":15,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"index","id":16,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"label","id":17,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"lastBootTimestamp","id":18,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"multicastRoutingEnabled","id":19,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"routerModuleEnabled","id":20,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"routerModuleSupported","id":21,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"rssiDeviceValue","id":22,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"rssiPeerValue","id":23,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"temperatureOutOfRange","id":24,"parent":1,"Channel":""},
+                                                    {"Create":false,"Field":"unreach","id":25,"parent":1,"Channel":""},
+                                        {"Channel":"SWITCH_MEASURING_CHANNEL","id":2,"parent":0,"Create":"","Field":""},
+                                                    {"Create":false,"Field":"channelRole","id":26,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"currentDetectionBehavior","id":27,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"currentPowerConsumption","id":28,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"deviceId","id":29,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"energyCounter","id":30,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"energyCounterTwoType","id":31,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"energyMeterMode","id":32,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"functionalChannelType","id":33,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"groupIndex","id":34,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"index","id":35,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"label","id":36,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"on","id":37,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"powerMeasuringCategory","id":38,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"powerUpSwitchState","id":39,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"profileMode","id":40,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"switchVisualization","id":41,"parent":2,"Channel":""},
+                                                    {"Create":false,"Field":"userDesiredProfileMode","id":42,"parent":2,"Channel":""}]
+            [DeviceID] => 3014F711A00001D709900F6B
+     *
      */
 
     public function getDeviceCheck(&$deviceList, &$name, $type, $entry, $debug=false)
         {
-        if ($debug) echo "HardwareHomematicHCU::getDeviceCheck, $name, keine Prüfung auf : im Namen und der Adresse.\n";
+        if ($debug) echo "HardwareHomematicHCU::getDeviceCheck, $name, keine Prüfung auf : im Namen und der Adresse.  ";
 
         /* Fehlerprüfung anhand der Seriennummer, Adresse. Port 0 wird nicht ausgewertet */
         $result=json_decode($entry["CONFIG"],true);   // als array zurückgeben 
-        if (isset($result["Address"])===false) 
+        if (isset($result["DeviceID"])===false) 
             {
-            echo "       >>HardwareHomematicHCU::getDeviceCheck Fehler, keine Seriennummer.\n";
+            echo "       >>HardwareHomematicHCU::getDeviceCheck Fehler, keine Seriennummer. See Data Array:\n";
             print_r($result);
             return (false);
             }
@@ -1404,13 +1456,15 @@ class HardwareHomematicHCU extends Hardware
         if (isset($this->installedModules["OperationCenter"])) 
             {
             $instanz=$entry["OID"];
-            $typedev    = $this->DeviceManager->getHomematicDeviceType($instanz,0);     /* wird für CustomComponents verwendet, gibt als echo auch den Typ in standardisierter Weise aus */
+            $typedev    = $this->DeviceManager->getHomematicHCUDeviceType($instanz,0);     /* wird für CustomComponents verwendet, gibt als echo auch den Typ in standardisierter Weise aus */
             if ( ($typedev=="") || ($typedev===false) )
                 {
-                echo "       >>HardwareHomematic::getDeviceCheck, Fehler : ".IPS_GetName($instanz)." ($instanz): kein TYPEDEV ermittelt für [".$this->DeviceManager->getHomematicDeviceType($instanz,4)."]. \n";
-                $this->DeviceManager->getHomematicDeviceType($instanz,0,true);          // gleich mit Debug starten
+                if ($debug) echo "\n";              // Platz für Fehlermeldung machen
+                echo "       >>HardwareHomematicHCU::getDeviceCheck, Fehler : ".IPS_GetName($instanz)." ($instanz): kein TYPEDEV ermittelt für [".$this->DeviceManager->getHomematicDeviceType($instanz,4)."]. \n";
+                $this->DeviceManager->getHomematicHCUDeviceType($instanz,0,true);          // gleich mit Debug starten
                 return(false);
                 }
+            elseif ($debug) echo " Typedev $typedev \n";
             
             }
         return (true);
@@ -1419,6 +1473,7 @@ class HardwareHomematicHCU extends Hardware
     /* HardwareHomematicHCU::getDeviceParameter 
      * die Homematic Device Liste (Geräteliste) um die Instances erweitern, ein Gerät kann mehrere Instances haben
      * Antwort ist true wenn alles in Ordnung verlaufen ist
+     * braucht nur den TypeDev, aber hier jetzt vom getHomematicHCUDeviceType Type 0
      * Entry wird direkt in die Devicelist unter Instances integriert, Name ist der Key des Eintrags mit dem integriert wird, Subkategorie ist eben Instances, Entry ist der Wert der eingesetzt wird 
      * Das Gerät Name wird um den Typ Type erweitert, beim Eintrag entry wird der Name zusätzlich gespeichert
      *
@@ -1448,7 +1503,7 @@ class HardwareHomematicHCU extends Hardware
         $deviceInfo=array();
         /* Durchführung, es gibt keine : */            
 
-        if ($debug) echo "           HardwareHomematicHCU::getDeviceParameter Name \"".$name."\" neuer Eintrag. Nur wenn OperationCenter instzalliert ist.\n";
+        if ($debug) echo "          HardwareHomematicHCU::getDeviceParameter Name \"".$name."\" neuer Eintrag. Nur wenn OperationCenter installiert ist. ($type) ";
 
         /* Sonderfunktionen wenn OperationCenter Modul installiert ist */
         $deviceList[$name]["Type"]=$type;
@@ -1458,18 +1513,24 @@ class HardwareHomematicHCU extends Hardware
             {
             $instanz=$entry["OID"];
 
-            $typedev    = $this->DeviceManager->getHomematicDeviceType($instanz,0);     /* wird für CustomComponents verwendet, gibt als echo auch den Typ in standardisierter Weise aus */
-            //if ($debug) echo "    TYPEDEV: $typedev";
+            $typedev    = $this->DeviceManager->getHomematicHCUDeviceType($instanz,0);     /* wird für CustomComponents verwendet, gibt als echo auch den Typ in standardisierter Weise aus */
+            if ($debug) echo "    TYPEDEV: $typedev   \n";
             $entry["TYPEDEV"]=$typedev;
             $deviceList[$name]["Instances"][]=$entry;
             return (true);
             }
-        else return (false);                // fehlender Typedev Wert erzeugt keinen Eintrag !!!
+        else 
+            {
+            if ($debug) echo "\n";    
+            return (false);                // fehlender Typedev Wert erzeugt keinen Eintrag !!!
+            }
         }
 
 
-    /* HardwareHomematicHCU:getDeviceChannels
+    /* HardwareHomematicHCU::getDeviceChannels
      * der Versuch die Informationen zu einem Gerät in drei Kategorien zu strukturieren. Instanzen (Parameter), Channels (Sensoren) und Actuators (Aktuatoren)
+     * getHomematicHCUDeviceType Type 4 Array mit zumindest RegisterAll per Channel
+     * etwas kompliziert, ähnlich wie bei Shelly, es gibt eine Instanz aber mehrere Channels
      * nachdem bereits eine oder mehrere Instanzen einem Gerät zugeordnet wurden, muss nicht mehr kontrolliert werden ob es das Gerät schon gibt
      * Homematic Geräte haben immer mehrer Instances. Die Naming Convention ist Gerätename:Channelname
      * mit den Gerätenamen ist die deviceList indiziert. Der Key muss vorhanden sein.
@@ -1492,34 +1553,31 @@ class HardwareHomematicHCU extends Hardware
             IPSUtils_Include ("DeviceManagement_Library.class.php","IPSLibrary::app::modules::OperationCenter"); 
             $DeviceManager = new DeviceManagement();                    
             $instanz=$entry["OID"];
-            //$typedev    = $DeviceManager->getHomematicDeviceType($instanz,4,$debug);     /* true debug, wird für CustomComponents verwendet, gibt als echo auch den Typ in standardisierter Weise aus */
-            $typedev    = $DeviceManager->getHomematicDeviceType($instanz,4,false);
-            if ($typedev !== false)  
-                {
-                if ($debug) 
+            $channels    = $DeviceManager->getHomematicHCUDeviceType($instanz,5,false);
+            if ($channels !== false)  
+                { 
+                $instancePort=false;            // unabhängig die Channels nummerieren, linken alle auf die einzige Instanz               
+                if (is_array($channels)) 
                     {
-                    if (isset($typedev["TYPE_MOTION"])) print_r($typedev);
-                    }
-                if (isset($typedev["RegisterAll"])) 
-                    {
-                    $deviceList[$name]["Channels"][$port]["RegisterAll"]=$typedev["RegisterAll"];
-                    $deviceList[$name]["Channels"][$port]=$typedev;
-                    if (isset($deviceList[$name]["Name"])) $deviceList[$name]["Channels"][$port]["Name"]=$deviceList[$name]["Name"];
-                    else $deviceList[$name]["Channels"][$port]["Name"]=$name;
-                    if ($debug) 
+                    $countchannels = sizeof($channels);
+                    if ($countchannels == 1)            // wenn nur ein Channel sollte der Channel dieselbe Port Id haben wie die Instanz
                         {
-                        if (isset($typedev["TYPECHAN"])) echo "       Schreibe Channels $port mit Typ ".$typedev["TYPECHAN"].".\n";         // Ausgabemodus 4
-                        else    
-                            {
-                            echo "       getDeviceChannels in HardwareHomematic, Schreibe Channels $port typedev config ist:\n";
-                            print_r($typedev);
-                            }
+                        foreach ($deviceList[$name]["Instances"] as $instance=>$entry) $instancePort=$instance;  // instance ermitteln
+                        }                          
+                    foreach ($channels as $port => $typedev)
+                        {
+                        if ($instancePort === false) $instance=$port;
+                        $deviceList[$name]["Channels"][$instance]["RegisterAll"]=$typedev["RegisterAll"];
+                        $deviceList[$name]["Channels"][$instance]=$typedev;
+                        // wir brauchen einen Namen für den Channel
+                        if (isset($deviceList[$name]["Name"])) $deviceList[$name]["Channels"][$instance]["Name"]=$deviceList[$name]["Name"];
+                        else $deviceList[$name]["Channels"][$instance]["Name"]=$name;
                         }
                     }
                 else 
                     {
-                    echo "      >>getDeviceChannels Fehler, Name \"".$name."\" kein RegisterAll ermittelt.\n";
-                    print_r($typedev);        // typedev nicht immer vollständig, Fehlerüberprüfung
+                    echo "      >>getDeviceChannels Fehler, Name \"".$name."\" keine Channels ermittelt.\n";
+                    print_r($channels);        // typedev nicht immer vollständig, Fehlerüberprüfung
                     echo "\n";
                     }
                 }

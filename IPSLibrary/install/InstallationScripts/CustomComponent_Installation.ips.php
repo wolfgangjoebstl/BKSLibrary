@@ -102,7 +102,7 @@
     $mirrorCat              = CreateCategoryByName($CategoryIdData,"Mirror",10001);
     $loggingConfCat         = CreateCategoryByName($CategoryIdData,"LoggingConfig",10001);
 
-    $valuesDeviceTableID    = CreateVariable("ValuesTable", 3, $hardwareStatusCat,1020,"~HTMLBox",null,null,"");		// CreateVariable ($Name, $Type, $ParentId, $Position=0, $Profile="", $Action=null, $ValueDefault='', $Icon='')
+    $valuesDeviceTableID    = CreateVariable("ValuesTable", 3, $hardwareStatusCat,1050,"~HTMLBox",null,null,"");		// CreateVariable ($Name, $Type, $ParentId, $Position=0, $Profile="", $Action=null, $ValueDefault='', $Icon='')
 
     $loggingConf            = CreateVariableByName($loggingConfCat, "Logging_Variable", 1); /* 0 Boolean 1 Integer 2 Float 3 String */   // nur eine Variable Loggen, ist übersichtlicher
     SetValue($loggingConf,false);         // false no logg, true logg all, OID value log OID
@@ -127,6 +127,7 @@
         $nameID=["DeviceType","Rooms"];
         $webOps->createActionProfileByName($pname,$nameID,0);  // erst das Profil, dann die Variable, 0 ohne Selektor
         $actionDeviceTableID          = CreateVariableByName($hardwareStatusCat,"ShowTablesBy", 1,$pname,"",1010,$scriptIdImproveDeviceDetection);                        // CreateVariableByName($parentID, $name, $type, $profile=false, $ident=false, $position=0, $action=false, $default=false)
+        $messagesDeviceTableID        = CreateVariableByName($hardwareStatusCat,"MessagesTable", 3, "~HTMLBox","",1020);
 
         $hardwareTypeDetect = new Hardware();
         $dir = IPS_GetKernelDir()."scripts\\IPSLibrary\\config\\modules\\EvaluateHardware\\";
@@ -432,6 +433,13 @@
                     "USER"				=> false,
                     "MOBILE"			=> false,
                 ); 
+        $webfront_links["Werte"][$messagesDeviceTableID] =array(
+                    "NAME"				=> "Important Messages",
+                    "ORDER"				=> 50,
+                    "ADMINISTRATOR" 	=> true,
+                    "USER"				=> false,
+                    "MOBILE"			=> false,
+                );                 
         }       
     $wfcHandling->read_WebfrontConfig($WFC10_ConfigId);         // register Webfront Confígurator ID, wir arbeiten im internen Speicher und müssen nachher speichern
     $wfcHandling->easySetupWebfront($configWF,$webfront_links,"Administrator",true);            //true für Debug
