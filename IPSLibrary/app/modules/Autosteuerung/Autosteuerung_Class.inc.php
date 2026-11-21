@@ -20,26 +20,44 @@
 /*****************************************************************************************************
  *
  * Übersicht verwendete Klassen
- *   AutosteuerungHandler zum Anlegen der Konfigurationszeilen im config File
- *   AutosteuerungConfiguration, abstract class als konfigurierbarer Eventhandler für:
- *          AutosteuerungConfigurationAlexa 
- *          AutosteuerungConfigurationHandler
- *          AutosteuerungConfigurationFloorplan
- *          AutosteuerungConfigurationGeofency
- *          AutosteuerungConfigurationSetSwitches
+ *   AutosteuerungHandler           class zum Anlegen der Konfigurationszeilen im config File
+ *   AutosteuerungConfiguration,    abstract class als konfigurierbarer Eventhandler für:
+ *          AutosteuerungConfigurationAlexa         class
+ *          AutosteuerungConfigurationHandler       class
+ *          AutosteuerungConfigurationFloorplan     class
+ *          AutosteuerungConfigurationGeofency      class
+ *          AutosteuerungConfigurationSetSwitches   class
  *   
- *    Notiz, Funktionsumfang nicht erweitert im vergleich zur DetectMovement Library
+ *      Notiz, Funktionsumfang nicht erweitert im Vergleich zur DetectMovement Library
  * 
- *   AutosteuerungOperator für Funktionen die zum Betrieb notwendig sind (zB Anwesenheitsberechnung) 
- *   Autosteuerung sind die Funktionen die für die Evaluierung der Befehle im Konfigfile notwendig sind. 
- *   AutosteuerungFunktionen, abstract class für:
- *       AutosteuerungRegler
- *       AutosteuerungAnwesenheitsSimulation
- *       AutosteuerungAlexa
- *       AutoSteuerungStromheizung für Funktionen rund um die Heizungssteuerung 
- *       AutosteuerungAlarmanlage
- *       AutosteuerungMeasure
+ *   AutosteuerungOperator          class für Funktionen die zum Betrieb notwendig sind (zB Anwesenheitsberechnung) 
+ *   Autosteuerung                  class für die Funktionen die für die Evaluierung der Befehle im Konfigfile notwendig sind. 
+ *   AutosteuerungFunktionen,       abstract class für:
+ *       AutosteuerungRegler                        class
+ *              AutosteuerungReglerStatistics       class extends AutosteuerungRegler
+ *       AutosteuerungAnwesenheitsSimulation        class
+ *       AutosteuerungAlexa                         class
+ *       AutoSteuerungStromheizung                  class für Funktionen rund um die Heizungssteuerung 
+ *       AutosteuerungAlarmanlage                   class
+ *       AutosteuerungMeasure                       class
+ *   Calculations                   class used in AutosteuerungReglerStatistics
  *
+ *   Implemented Functions, global  
+ * 	    Anwesenheit                 function
+ *      iTunesSteuerung
+ *      GutenMorgenWecker
+ *      Status, StatusParallel, StatusRGB
+ *        SwitchFunction
+ *      Ventilator2         Heatcontrol
+ *      Measure
+ *      Alexa               Unterstützung der Steuerung über Alexa 
+ *      Ventilator, Ventilator1
+ *      Parameter, parseParameter
+ *
+ * weiter classes
+ *   AutosteuerungWebfront
+ *
+ * defineWebfrontLink
  *
  * Im Detail, das php script Autosteuerung_class ist eine Sammlung aus unterschiedlichen Klassen:
  *
@@ -97,21 +115,9 @@
  *       AutoSteuerungStromheizung für Funktionen rund um die Heizungssteuerung
  *       AutosteuerungAlarmanlage
  *
- * alleinstehende functions die die Funktionen aus dem configfile übernehmen
- *	    Anwesenheit
- *      iTunesSteuerung
- *      GutenMorgenWecker
- *      Status, StatusParallel
- *        SwitchFunction
- *      Ventilator2         Heatcontrol
- *      Alexa               Unterstützung der Steuerung über Alexa
  *
- *      StatusRGB sollte nicht mehr in Verwendung sein
- *      Ventilator, Ventilator1         alte Routinen
  *
- *      parseParemeter, Parameter
- *      defineWebfrontLink
- *      test
+ *
  *
  *
  *
@@ -203,6 +209,7 @@ class AutosteuerungHandler
             configfileParser($configInput, $configProfiles, ["Profiles", "PROFILES", "PROFILE", "Profile" ],"Profiles" ,[]);
             $config["Profiles"]=$this->setProfilesConfig($configProfiles)["Profiles"];
             
+            $configHeatControl=array();
             configfileParser($configInput, $configHeatControl, ["HeatControl" ],"HeatControl" ,array());  
             //print_R($configHeatControl);
             configfileParser($configHeatControl["HeatControl" ], $config["HeatControl" ], ["EVENT_IPSHEAT","SwitchName" ],"SwitchName" ,null);  
@@ -216,6 +223,7 @@ class AutosteuerungHandler
 
             configfileParser($configInput, $config, ["Illumination",'illumination',"Brightness",'ILLUMINATION' ],"Illumination" ,null);  
 
+            $configFloorplan=array();
             configfileParser($configInput, $configFloorplan, ["FloorPlan","floorplan","FLOORPLAN" ],"FloorPlan" ,array());       // wenn keine Angaben fangen wir mit der Welt an 
             configfileParser($configFloorplan["FloorPlan"], $config["FloorPlan"], ["PlaceToStart","placetostart","PLACETOSTART" ],"PlaceToStart" ,"World");       // wenn keine Angaben fangen wir mit der Welt an 
 
@@ -528,6 +536,9 @@ class AutosteuerungHandler
 abstract class AutosteuerungConfiguration 
 	{
 
+    protected $scriptID;        // ScriptID des Autosteuerung Handlers
+    protected $debug;           // Debugging
+    
 		/**
 		 * @public
 		 *
@@ -5068,7 +5079,7 @@ class Autosteuerung
                             if ($daylevelID)
                                 {
                                 $level=GetValue($daylevelID);
-                                if ($debug) 
+                                if ($debug>1) 
                                     {
                                     echo "Aktueller Wert für Level : ".GetValueIfFormatted($daylevelID)."\n"; 
                                     //print_r($result);
@@ -5083,9 +5094,9 @@ class Autosteuerung
 							$result["VALUE_ON"]=self::parseValue($befehl[1],$result);
 							break;
 						}		
-				    if ($debug) echo "   ON Befehl ".$result["SWITCH"]."   ".$result["ON"]."\n";
+				    if ($debug>1) echo "   ON Befehl ".$result["SWITCH"]."   ".$result["ON"]."\n";
 					}
-                elseif ($debug) echo "     ON Befehl nicht ausgeführt. Status war ".$result["STATUS"]." Source war  ".$result["SOURCE"]."\n";
+                elseif ($debug>1) echo "     ON Befehl nicht ausgeführt. Status war ".$result["STATUS"]." Source war  ".$result["SOURCE"]."\n";
 				break;
 			case "OFF#COLOR":
 			case "OFF#LEVEL":
@@ -6511,7 +6522,7 @@ class Autosteuerung
                         switch ($ergebnisTyp["TYP"])
                             {
                             case "Switch":
-                                if ($debug) echo "       IPSHEAT/IPSLIGHT SWITCH:\n";
+                                // debug Ausgabe nach der Befehlszusammenstellung
       					    	if (isset($result["NAME_EXT"])==true)           // wert für einen Schalter
 		      				    	{
 				      			    //IPSLogger_Dbg(__file__, 'Wert '.$name.' ist Wert für einen Schalter. ');
@@ -6524,20 +6535,22 @@ class Autosteuerung
 					    		      	if ($result["TYPE"]=="#LEVEL") 	{	$command.='$lightManager->SetValue('.$result["OID"].",".$value.");"; }	
       					    			if ($result["TYPE"]=="None") 	{	$command.='SetValue('.$result["OID"].",".$value.");"; }		
 										}
-                                    else 
+                                    else        // IPSHeat
 										{
 										$result["OID"] = $this->heatManager->GetSwitchIdByName($name);
 			          					$value=GetValue($result["OID"]);
 				    	      			if ($result["TYPE"]=="#COLOR") 	{	$command.='$heatManager->SetRGB('.$result["OID"].",".$value.");"; }	
-					    		      	if ($result["TYPE"]=="#LEVEL") 	{	$command.='$heatManager->SetValue('.$result["OID"].",".$value.");"; }	
-      					    			if ($result["TYPE"]=="None") 	{	$command.='SetValue('.$result["OID"].",".$value.");"; }											
+					    		      	if ($result["TYPE"]=="#LEVEL") 	{	$command.='$heatManager->SetValue('.$result["OID"].",".$value.");"; }	            // SetValue schaltet wieder automatisch ein
+      					    			if ($result["TYPE"]=="None") 	{	$command.='SetValue('.$result["OID"].",".$value.");"; }		
+                                        //$command.="IPSHeat_SetSwitchByName(\"".$name."\", false);\n";                                                   // Am Ende ausschalten		
+                                        $command.="IPSHeat_SetSwitchByName(\"".$result["NAME"]."\", false);\n";							                    // Am Ende ausschalten ohne Level oder Color
 										}														
 		      			    		$command.="IPSLogger_Dbg(__file__, 'Delay abgelaufen von ".$name."');";
                                     $commandline='SetValue('.$result["OID"].",#data#);";
-          							//echo "**** Aufruf Switch Ergebnis command \"".$result["IPSLIGHT"]."\"   ".str_replace("\n","",$command)."\n";										
+                                    if ($debug) echo "       ExecuteCommand, Module ".$result["MODULE"]." Name ".$result["NAME"].$result["NAME_EXT"]." OID ".$ergebnisTyp["ID"]." Switch :  ".str_replace("\n","",$command)."\n";
 	    	      					}
 		    		      		else                                        // Schalter Ein/Aus
-			    			      	{	 				
+			    			      	{	 
       			    				//IPSLogger_Dbg(__file__, 'Wert '.$name.' ist ein Schalter. ');
           							if ($result["MODULE"]=="IPSLight") 
                                         {
@@ -6549,6 +6562,7 @@ class Autosteuerung
                                         $command.="IPSHeat_SetSwitchByName(\"".$name."\", false);\n";
                                         $result["OID"] = $this->heatManager->GetSwitchIdByName($name);
                                         $commandline='SetValue('.$result["OID"].",#data#);";
+                                        if ($debug) echo "       ExecuteCommand, Module ".$result["MODULE"]." Name ".$result["NAME"]." OID ".$ergebnisTyp["ID"]." Switch :  ".str_replace("\n","",$command)."\n";
                                         }
                                     $result["TYPE"]="Switch";                                        					
     		       					}                            
@@ -6839,7 +6853,7 @@ class Autosteuerung
 						}
 					}	
 				}
-			}
+			}           // ende Speak
 		$result["COMMENT"]=$ergebnis;			
 		return ($result);							
 		}
@@ -7136,7 +7150,8 @@ class Autosteuerung
      *
 	 * hier wird geschaltet. Funktion funktioniert für Modul IPSLight und IPSHeat
      * wenn SWITCH true ist und zumindest ON oder OFF gesetzt sind dann gehts weiter:
-	 *
+	 * nutzt switchObjectNow und erstellt am Ende einen UNDO Befehl für DELAY aus dem Ergebnis
+     *
 	 * abhängig von IF Befehlsauswertung, also nur wenn SWITCH true ist
 	 *
 	 * Wenn ON oder OFF gesetzt ist:
@@ -7212,8 +7227,8 @@ class Autosteuerung
             }
 		else 
 			{
-			$ergebnis.= "SwitchObject Undo with $undo.\n";
-			if ($debug) echo "Ergebnis : \"$ergebnis\"   ".($simulate?"Simulate":"")."  ".($debug?"Debug":"")."\n";
+			$ergebnis.= "SwitchObject Undo with ".str_replace("\n","",$undo);
+			if ($debug) echo "   Ergebnis (Simulate ".($simulate?"Yes":"No").($debug?",Debug":"")."): \"$ergebnis\"   \n";
 			}
 		$result["UNDO"]=$undo;			// auch wenn Simulate ist die DIM und DELAY Funktionen austesten
    		//IPSLogger_Inf(__file__, 'Switch Object '.json_encode($result));
@@ -7225,7 +7240,7 @@ class Autosteuerung
      *
      * Jetzt wirklich schalten, es muss das ganze result übergeben werden, und ob ein oder aus 
      * Parameter sind result MODULE, IPSLIGHT und TYPE. COMMAND ist der Rückgängig Befehl
-     *      MODULE ist IPSLIGHT oder default: IPSHEAT
+     *      MODULE ist None,IPSLight oder default: IPSHeat
      *      IPSLIGHT ist None, Switch, Group, Program
      *      TYPE ist None, Switch, Group oder #LEVEL, #COLOR etc.
      *
@@ -7323,28 +7338,34 @@ class Autosteuerung
                 {	
                 if ($result["TYPE"]=="Switch")
                     {
-                    if ($debug) echo 'Aufruf IPSHeat_SetSwitchByName("'.$result["NAME"].'",'.($state?"true":"false").");";								
+                    if ($debug) echo '   Aufruf IPSHeat_SetSwitchByName("'.$result["NAME"].'",'.($state?"true":"false").");";								
                     IPSHeat_SetSwitchByName($result["NAME"],$state); 
                     $undo.='IPSHeat_SetSwitchByName("'.$result["NAME"].'",'.($state?"false":"true").");";				// wegen undo genau umgekehrt aufloesen
                     } 
                 if ($result["TYPE"]=="#COLOR") 	
                     {	
+                    if ($debug) echo '   Aufruf HeatManager SetRGB('.$result["OID"].','.$value.");";		
                     if ($state) $this->heatManager->SetRGB($result["OID"], $value); 
                     else $undo.='$heatManager->SetRGB("'.$result["OID"].'",'.$value.");";	 
                     }	
                 if ($result["TYPE"]=="#LEVEL") 	
                     {
-                    if ($debug) echo 'Aufruf HeatManager SetValue('.$result["OID"].','.$value.");";		
-                    if ($state) $this->heatManager->SetValue($result["OID"], $value); 
-                    else $undo.='$heatManager->SetValue("'.$result["OID"].'",'.$value.");";	 
+                    if ($debug) echo '   Aufruf HeatManager SetValue('.$result["OID"].','.$value."); State $state \n";	
+                    if (isset($result["COMMAND"])) $undo .= $result["COMMAND"];	
+                    if ($state) 
+                        {
+                        IPSHeat_SetSwitchByName($result["NAME"],$state);                    // zumindest einmal einschalten, wenn Level nicht mehr automatisch einschaltet
+                        $this->heatManager->SetValue($result["OID"], $value); 
+                        }
+                    else $undo.='    $heatManager->SetValue("'.$result["OID"].'",'.$value.");";	 
                     }	
                 }
             }
 		return ($undo);
 		}
 		
-	/* Zusammenfassung der Befehle die nach der execute Funktion kommen 
-     * echo "Aufruf timerCommand mit :".json_encode($result)."\n";
+	/* Autosteuerung::timerCommand
+     * Zusammenfassung der Befehle, die nach der execute Funktion kommen 
      *
 	 * Timer wird einmal aufgerufen um nach Ablauf wieder den vorigen Zustand herzustellen.
 	 * Bei DIM Befehl anders, hier wird der unter DIM#LEVEL definierte Zustand während der Zeit DIM#DELAY versucht zu erreichen
@@ -7364,6 +7385,7 @@ class Autosteuerung
 
 	public function timerCommand($result,$simulate=false,$ipslogger='IPSLogger_Dbg',$debug=false)
 		{
+        //echo "Aufruf timerCommand mit :".json_encode($result)."\n";
         $ergebnis="";
 		if ($result["SWITCH"]===true)
 			{
@@ -7422,6 +7444,7 @@ class Autosteuerung
                             $befehl.='  '.$ipslogger.'(__file__, "Timer Switch Command Delay '.$result["NAME"].' mit aktuellem Wert : false, wird ausgeschaltet "); }'."\n";
                             $befehl.='else '.$ipslogger.'(__file__, "Timer Switch Command Delay '.$result["NAME"].' mit aktuellem Wert : true, bedeutet retrigger ");'."\n";
                             $ergebnis .= "Execute Command Delay#Check , Script für Timer ".$result["NAME"]." für Register \"".$result["IPSLIGHT"]."\" : ".str_replace("\n","",$befehl);
+                            echo $befehl;
                             //print_r($result);
                             if ($simulate==false)
                                 {
@@ -7432,6 +7455,8 @@ class Autosteuerung
                             }
                         else 
                             {
+                            echo "timerCommand für Timer ".$result["NAME"]." Funktion DELAY#CHECK mit ungültigem Undo Befehl erkannt.\n";
+                            print_r($result);
                             IPSLogger_Dbg(__file__, "timerCommand für Timer ".$result["NAME"]." Funktion DELAY#CHECK mit ungültigem Undo Befehl erkannt.");   
                             }
 						}
@@ -8130,135 +8155,6 @@ abstract class AutosteuerungFunktionen
 
 /*****************************************************************************************************
  *
- */
-class Calculations
-    {
-
-    protected $events=array();
-
-    public function __construct()
-        {
-
-        }
-
-    /* Calculations::damping
-     * data serie damp with tau in hours, gets more smooth but also delayed
-     */
-    public function damping($data, $tauStunden, $debug=false)
-        {
-        $temp=array();
-        $index=0; $first=true;
-        $tauSekunden = $tauStunden * 3600;
-        $displayTime=time()-4*24*60*60; $displayData=false;
-
-        foreach ($data as $index=>$value)         // gedaempften verlauf erzeugen
-            {
-            $actTime=$value["TimeStamp"];
-            if (($actTime>$displayTime) && ($displayData))  echo str_pad($index,3)."   ".date("d.m.Y H:i:s",$actTime)."   ".str_pad($value["Value"]." °C",15);
-            if ($first)
-                {
-                $first=false;
-                $tempGedaempft=$value["Value"];
-                $temp[$index]["Value"]=$tempGedaempft;
-                $temp[$index]["TimeStamp"]=$actTime;
-                }
-            else
-                {
-                $dt = $value["TimeStamp"] - $oldtime;
-                $dv = $value["Value"] - $tempGedaempft;
-                if ($value["Value"]>0) $dvpct = round(abs($dv/$value["Value"]*100),0);
-                else $dvpct=100;
-                if ($dvpct>20) 
-                    {
-                    if ($debug) echo str_pad($index,3)."   ".date("d.m.Y H:i:s",$actTime)."   ".str_pad($value["Value"]." ",15)." -->  detected event $dt secs $dv $dvpct \n";
-                    $tempGedaempft = $tempGedaempft + $dv; 
-                    $dvregistered=$dv;
-                    $dv=0;
-                    $item=array();
-                    $item["TimeStamp"]=$actTime; 
-                    $item["Value"]=$dvregistered;
-                    $item["Type"]="unexpected change";
-                    $this->event[]=$item;
-                    }                
-                // PT1-Filter Glättungskoeffizient Alpha: Alpha = 1 - e^(-dt / Tau)
-                $alpha = 1 - exp(-$dt / $tauSekunden);
-                // Formel: T_neu = T_alt + Alpha * (T_aktuell - T_alt)
-                $tempGedaempft = $tempGedaempft + $alpha * ($value["Value"] - $tempGedaempft);
-                if (($actTime>$displayTime) && ($displayData)) echo str_pad(round($tempGedaempft,2)."  ",12);
-                $temp[$index]["Value"]=$tempGedaempft;
-                $temp[$index]["TimeStamp"]=$actTime;
-                }
-            if (($actTime>$displayTime) && ($displayData)) echo "\n";
-            $oldtime=$value["TimeStamp"];
-            $oldValue=$value["Value"];   
-            $index++;             
-            }
-        return ($temp);
-        }
-
-    public function getEvent()
-        {
-        return ($this->event);
-        }
-
-
-    /* Calculations::lasttime
-     * reads a time serie and looks for an approbriate value to find the difference of vaues between the given time span
-     * one value a day adjustment, if the value is the same or the span becomes too short. expand the series slightly by prev value
-     */
-    function lasttime($liter,$targettime,$event=array(),$debug=false)
-        {
-        $first=true; 
-        $start=false; $found=false; $actual=false;
-        foreach ($liter as $entry)
-            {
-            if ($debug>1) echo "   ".str_pad($entry["Value"],10).str_pad(date("d.m.Y H:i",$entry["TimeStamp"]),20);
-            if ($first)
-                {
-                //print_R($entry);
-                $first=false;
-                }
-            if ($found)
-                {
-                $actual=$entry["Value"];
-                }
-            else
-                {
-                if ($entry["TimeStamp"]>$targettime) 
-                    {
-                    $start=$entry["Value"];
-                    $startTime=$entry["TimeStamp"];                    
-                    //if ($debug) echo "found on ".date("d.m.Y H:i",$entry["TimeStamp"]);
-                    if ($debug) echo "found, delay deviation ".nf($entry["TimeStamp"]-$targettime,"s");
-                    $found=true;
-                    if (($entry["TimeStamp"]-$targettime)>(4*60*60))
-                        {
-                        if ($debug) echo " bigger than 4 hours, do prev value";
-                        $start=$prev; 
-                        $startTime=$prevTime;
-                        $actual=$entry["Value"];
-                        }
-                    if ( $debug && ($debug<2)) echo "\n";
-                    }
-                $prev=$entry["Value"];
-                $prevTime=$entry["TimeStamp"];                
-                }
-            if ($debug>1) echo "\n";
-            }
-        foreach ($event as $entry)
-            {
-            if ($entry["TimeStamp"]>$startTime) 
-                {
-                if ($debug) echo "Event found in periode ".json_encode($entry)."\n";
-                $start = $start + $entry["Value"];
-                }
-            }            
-        return ([$actual,$start]);
-        }
-    }
-
-/*****************************************************************************************************
- *
  * Temperaturregelung in der Autosteuerung extends AutosteuerungFunktionen
  *          __construct         für neue Klasse
  *          InitHeating         für Installation, benötigt $categoryId_Autosteuerung 
@@ -8470,7 +8366,7 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
     /* kleines construct
      *
      */
-    function DoHeating($categoryId_Autosteuerung)
+    function DoHeating($categoryId_Autosteuerung,$debug=false)
         {
         $this->categoryId_Autosteuerung=$categoryId_Autosteuerung;
 
@@ -8518,53 +8414,6 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         return ($this->gasolineID);
         }
    
-    /* AutosteuerungRegler::doStatus
-     * Anzeige als html, nette Darstellung oder als Start eine Tabelle
-     * Input aus der Config und doInnenStatistics
-     * Aufruf in Autosteuerung alle 60 Sekunden
-     *
-     *      stateTimerValueID       Timer
-     */
-    public function doStatus()
-        {
-        $reglerConf = $this->getConfigHeating(); 
-        $result=$this->doInnenStatistics();                 // ruft die Innentemperaturwerte der letzten Woche ab und schaut sich di estatistische Auswertung an 
-
-        $timertime=GetValue($this->stateTimerCounterID);
-        $timeraction=date("D H:i",time()+$timertime*60);
-        $tanklevel=false; $literpercm=false;
-        if (isset($reglerConf["tanklevel"]))  $tanklevel  = GetValue($reglerConf["tanklevel"]);
-        if (isset($reglerConf["tanklpercm"])) $literpercm = $reglerConf["tanklpercm"];
-
-        $html  = "";
-        $html .= "<table><tr>";
-        $html .= "<td>StateEngine</td><td colspan=2>".GetValue($this->stateEngineID)."</td>";
-        $html .= "</tr><tr>";
-        $html .= "<td>Kesselkreislauf</td>";        
-        $html .= "<td>".GetValue($reglerConf["vorlauf"])."°C</td>";
-        $html .= "<td>".GetValue($reglerConf["ruecklauf"])."°C</td>";
-        $html .= "<td>".GetValue($reglerConf["kesseltemp"])."°C</td>";
-        foreach ($result as $entry)
-            {
-            $html .= "</tr><tr>";
-            $html .= "<td>".$entry["Name"]."</td>";            
-            $html .= "<td>".$entry["Value"]." °C</td>";
-            $html .= "<td>Max ".$entry["Maxtemp"]["Value"]." °C</td><td>".date("D H:i",$entry["Maxtemp"]["TimeStamp"])."</td>";
-            $html .= "<td>Min ".$entry["Mintemp"]["Value"]." °C</td><td>".date("D H:i",$entry["Mintemp"]["TimeStamp"])."</td>";            
-            }
-        $html .= "</tr><tr>";  
-        $html .= "<td>Timer</td><td>Set ".nf(GetValue($this->stateTimerValueID),"s")."</td><td>Actual ".$timertime." Min</td><td colspan=2> Action at ".$timeraction." Min</td>";  
-        if ($tanklevel)
-            {
-            $html .= "</tr><tr>";  
-            $html .= "<td>Tank</td><td>Liter ".$tanklevel." Liter</td>";
-            if ($literpercm) $html .= "<td>Tankfüllstand ".round($tanklevel/$literpercm,0)." cm</td>";              
-            }                
-        $html .= "</tr>";
-        $html .= "</table>";
-        return ($html);
-        }
-
     /* AutosteuerungRegler::doStateEngineControl
      * called every 30 minutes, does slow calcs and statistical data
      *
@@ -8695,8 +8544,10 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
      */ 
     public function processStateEngine($debug=false)
         {
+        if ($this->getHeatingMode() === false) return (false);
         $targetVLT=40;
         $reglerConf = $this->getConfigHeating(); 
+        //print_R($reglerConf);
 
         $auto = new Autosteuerung();
         $brenner = $reglerConf["brenner"];
@@ -8992,7 +8843,7 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         $simTimeTrigger=false;
         $simTime=time();                        // zeitpunkt bei dem die Heizung ein oder ausgeschaltet wurde
 
-        // Zeitpunkt letzte Schaltänderung Regler selbt evaluieren
+        // Zeitpunkt letzte Schaltänderung Regler selbst evaluieren
         $reglerConf = $this->getConfigHeating();
         $brenner = $reglerConf["brenner"];
         $xOID2 = $this->getConfig_xID($brenner,$debug);
@@ -9179,7 +9030,7 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
     public function checkHeatingOperationMode()
         {
         $error=false;
-        if (getHeatingMode())
+        if ($this->getHeatingMode())
             {
             if (isset( $this->configHeating["pumpe"])===false) $error=true;         // xID
             if (isset( $this->configHeating["brenner"])===false) $error=true;           // xID
@@ -9753,13 +9604,85 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         $this->DoHeating($categoryId_Autosteuerung,$debug);
         }
 
+
+    /* AutosteuerungReglerStatistics::doStatus
+     * Anzeige als html, nette Darstellung oder als Start eine Tabelle
+     * Input aus der Config und doInnenStatistics
+     * Aufruf in Autosteuerung alle 60 Sekunden
+     *
+     *      stateTimerValueID       Timer
+     */
+    public function doStatus($format=false)
+        {
+        $style="Web";
+        $timer=false;
+        if (is_array($format))
+            {
+            if ( (isset($format["style"])) && ($format["style"]=="Tile") ) $style="Tile"; 
+            if ( (isset($format["timer"])) && ($format["timer"]=="show") ) $timer=true;  
+            }
+
+        $reglerConf = $this->getConfigHeating(); 
+        $result=$this->doInnenStatistics();                 // ruft die Innentemperaturwerte der letzten Woche ab und schaut sich die statistische Auswertung an 
+
+        $timertime=GetValue($this->stateTimerCounterID);
+        $timeraction=date("D H:i",time()+$timertime*60);
+        $tanklevel=false; $literpercm=false;
+        if (isset($reglerConf["tanklevel"]))  $tanklevel  = GetValue($reglerConf["tanklevel"]);
+        if (isset($reglerConf["tanklpercm"])) $literpercm = $reglerConf["tanklpercm"];
+
+        if ($style=="Tile") $cellsdescriptor='<br>';                // weniger Zellen
+        else $cellsdescriptor='</td><td>';
+
+        $html  = "";
+        $html .= "<table><tr>";
+        $html .= "<td>StateEngine</td><td colspan=2>".GetValue($this->stateEngineID)."</td>";
+        $html .= "</tr><tr>";
+        $html .= "<td>Kesselkreislauf</td>";        
+        $html .= "<td>".GetValue($reglerConf["vorlauf"])."°C</td>";
+        $html .= "<td>".GetValue($reglerConf["ruecklauf"])."°C</td>";
+        $html .= "<td>".GetValue($reglerConf["kesseltemp"])."°C</td>";
+        foreach ($result as $entry)
+            {
+            $html .= "</tr><tr>";
+            $html .= "<td>".$entry["Name"]."</td>";            
+            $html .= "<td>".$entry["Value"]." °C</td>";
+            $html .= "<td>Max ".$entry["Maxtemp"]["Value"]." °C".$cellsdescriptor.date("D H:i",$entry["Maxtemp"]["TimeStamp"])."</td>";
+            $html .= "<td>Min ".$entry["Mintemp"]["Value"]." °C".$cellsdescriptor.date("D H:i",$entry["Mintemp"]["TimeStamp"])."</td>";            
+            }
+        if ($timer)
+            {
+            $html .= "</tr><tr>";  
+            $html .= "<td>Timer</td><td>Set ".nf(GetValue($this->stateTimerValueID),"s")."</td><td>Actual ".$timertime." Min</td><td colspan=2> Action at ".$timeraction." Min</td>";  
+            }
+        if ($tanklevel)
+            {
+            $html .= "</tr><tr>";  
+            $html .= "<td>Tank</td><td>Liter ".$tanklevel." Liter</td>";
+            if ($literpercm) $html .= "<td>Tankfüllstand ".round($tanklevel/$literpercm,0)." cm</td>";              
+            }                
+        $html .= "</tr>";
+        $html .= "</table>";
+        return ($html);
+        }
+
     /* AutosteuerungReglerStatistics::doStatistics
      * erzeugt ein array mit statistischen Auswertungen
      * kombiniert mit einem html Table
      * nutzt getConfigHeating,getGasolineID, archiveOps, Calculations
+     *
      */
-    public function doStatistics($debug=false)
+    public function doStatistics($format=false)
         {
+        if ($format===true) $debug=true;
+        $style="Web";        
+        if (is_array($format))
+            {
+            if ( (isset($format["style"])) && ($format["style"]=="Tile") ) $style="Tile"; 
+            if ( (isset($format["debug"])) ) $debug=$format["debug"];  
+            }
+
+
         $ergebnis = array();
 
         // Tankanzeige etc.
@@ -9768,11 +9691,11 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         $tanklevelId=$reglerConf["tanklevel"];
         $tanklevel = GetValue($tanklevelId);
         $ergebnis["Tanklevel"]["Raw"]=$tanklevel;
-        echo "   Tanklevel ($tanklevelId)      : $tanklevel Liter (aktueller Messwert von Anzeige, ungefiltert)\n";
+        if ($debug) echo "   Tanklevel ($tanklevelId)      : $tanklevel Liter (aktueller Messwert von Anzeige, ungefiltert)\n";
         $oelverbrauchID=$this->getGasolineID();
         $liters=GetValue($oelverbrauchID);
         $ergebnis["Gasoline"]["Total"]=$liters;
-        echo "   Oelheizung aktuell verbraucht : $liters Liter (geschätzt von Brenner Laufzeit)\n";
+        if ($debug) echo "   Oelheizung aktuell verbraucht : $liters Liter (geschätzt von Brenner Laufzeit)\n";
 
         /* Tages und Wochenverbauch, tagesaktuell
         * Tageswerte in das Archiv, not counted
@@ -9798,44 +9721,44 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
 
         // Verbrauch 1 Woche und aktueller Wert
         $targettime=time()-7*24*60*60;
-        echo "\n";
+        if ($debug) echo "\n";
 
         // incoming energy parameters tank level estimated, gasoline calc, energy consumed
         [$actual,$start]=$ca->lasttime($liter,$targettime,$event);  
         $consumption =  round(abs($actual-$start),1); 
-        echo "   Tanklevel,        Wert vor 1 Woche ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
+        if ($debug) echo "   Tanklevel,        Wert vor 1 Woche ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
         $ergebnis["Tanklevel"]["Actual"]=round($actual,0);
         $ergebnis["Tanklevel"]["Week"]=$consumption;
 
         [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);  
         $consumption =  round(abs($actual-$start),1);  
-        echo "   Ölverbrauch,      Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
+        if ($debug) echo "   Ölverbrauch,      Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
         $ergebnis["Gasoline"]["Week"]=$consumption;
 
         [$actual,$start]=$ca->lasttime($energy["Values"],$targettime);    
         $consumption =  round(abs($actual-$start),3);  
-        echo "   Energieverbrauch, Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch $consumption kWh \n";
+        if ($debug) echo "   Energieverbrauch, Wert vor 1 Woche ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch $consumption kWh \n";
         $ergebnis["Energy"]["Actual"]=round(GetValue($energyID),3);
         $ergebnis["Energy"]["Week"]=$consumption;
 
         // Verbrauch 1 Tag und aktueller Wert
         $targettime=time()-1*24*60*60;
-        echo "\n";
+        if ($debug) echo "\n";
 
         // incoming energy parameters tank level estimated, gasoline calc, energy consumed
         [$actual,$start]=$ca->lasttime($liter,$targettime,$event); 
         $consumption = round(abs($actual-$start),1) ;  
-        echo "   Tanklevel,        Wert vor 1 Tag ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
+        if ($debug) echo "   Tanklevel,        Wert vor 1 Tag ist : ".round($start,0)." Aktuell : ".round($actual,0)."  Verbrauch : $consumption l \n";
         $ergebnis["Tanklevel"]["Day"]=$consumption;
 
         [$actual,$start]=$ca->lasttime($gasoline["Values"],$targettime);   
         $consumption = round(abs($actual-$start),1) ; 
-        echo "   Ölverbrauch,      Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
+        if ($debug) echo "   Ölverbrauch,      Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption l \n";
         $ergebnis["Gasoline"]["Day"]=$consumption;
 
         [$actual,$start]=$ca->lasttime($energy["Values"],$targettime); 
         $consumption = round(abs($actual-$start),3);    
-        echo "   Energieverbrauch, Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption kWh \n";
+        if ($debug) echo "   Energieverbrauch, Wert vor 1 Tag ist : ".round($start,1)." Aktuell : ".round($actual,1)."  Verbrauch : $consumption kWh \n";
         $ergebnis["Energy"]["Day"]=$consumption;
 
         $html  = "";
@@ -9859,6 +9782,151 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         }
 
 
+
+    public function doValueStatistics($indoorID,$debug=false)
+        {
+        $archiveOps = new archiveOps(); 
+        $result=array();
+        $config=array();
+        $config["StartTime"]=time()-7*24*60*60;                // kann Unixtime und string Time, eine Woche zurück
+
+        $data=$archiveOps->getValues($indoorID,$config);
+        $starttime=$data["Description"]["Intervals"]["anfang"];
+        $endtime=$data["Description"]["Intervals"]["ende"];
+        $maxtemp=$data["Description"]["MaxMin"]["Max"]["Value"];
+        $maxtime=$data["Description"]["MaxMin"]["Max"]["TimeStamp"];
+        $mintemp=$data["Description"]["MaxMin"]["Min"]["Value"];
+        $mintime=$data["Description"]["MaxMin"]["Min"]["TimeStamp"];
+        $result["Name"]=IPS_GetName($indoorID);
+        $result["Value"]=GetValue($indoorID);
+        $result["Max"]["Value"]=$maxtemp;
+        $result["Max"]["TimeStamp"]=$maxtime;
+        $result["Min"]["Value"]=$mintemp;
+        $result["Min"]["TimeStamp"]=$mintime;
+        if ($debug)
+            {
+            echo "Temp Innen ".str_pad($result["Name"],10)." : ".GetValueIfFormatted($indoorID)."   ";
+            //echo "\n";                
+            echo "    Max   ".$maxtemp."°C at ".date("D d.m.Y H:i",$maxtime)."   ";
+            //echo "\n";
+            echo "    Min   ".$mintemp."°C at ".date("D d.m.Y H:i",$mintime)."\n";
+            }
+        return($result);
+        }
+
+
+    /* AutosteuerungReglerStatistics::doEfficiency
+     *
+     *
+     */
+    public function doEfficiency()
+        {
+
+        $archiveOps = new archiveOps();             
+        $categoryId_Global  = IPS_GetCategoryIDByName('Global',   $this->categoryIdData);     
+        $outdoorID        = IPS_GetObjectIDByName("OutdoorTemp",$categoryId_Global);
+
+        // the last 60 days, to see change in temperature of Global OutdoorTemp + prognoseWeatherData as interpolated hourly values
+        $start=time()-60*24*60*60;
+        $analyseConfig1=["StartTime"=>$start,"EndTime"=>time()];
+        //$analyseConfig1["Aggregated"]="daily";
+        $analyseConfig1["meansRoll"]["direction"]="Backward";                            // Messwertedarstellung 0 ist der älteste Wert, der nächste Wert ist schon teil des Mittelwertes
+        $analyseConfig1["meansRoll"]["TimeStampPos"]="End";                                             // wenn nicht Mid, wird zum Zeitstempel, an dem berechnet wurde abgespeichert
+        $resultAll = $archiveOps->getValues($outdoorID,$analyseConfig1,($debug)); 
+        $result=$resultAll["Values"];                 // true mit Debug, aus dem Archiv geladene Datenserie nicht einschränken
+
+        $categoryId_Autosteuerung  = IPS_GetCategoryIDByName("Ansteuerung", $this->categoryIdData);
+        $ca = new Calculations;
+
+        $ar = new AutosteuerungRegler();            // Heizungssteuerung, immer in der Loop
+        $ar->DoHeating($categoryId_Autosteuerung); 
+        $result = $ar->interpolateHourly(array_merge($result,$ar->prognoseWeatherData()));
+
+        // die Stundenwerte werden täglich aggregiert, Wert in der Mitte
+
+        $analyseConfig3=["StartTime"=>$start,"EndTime"=>time()];
+        //$analyseConfig3["Aggregated"]="daily";            // da gibt es kein Average
+        $analyseConfig3["DataType"]="Array";
+        $analyseConfig3["manAggregate"]=["Aggregate" => "daily", "Format" => "standard"];         // falsches Format
+        //$analyseConfig3["manAggregate"]="daily";
+        $analyseConfig3["meansRoll"]["direction"]="Backward";                            // Messwertedarstellung 0 ist der älteste Wert, der nächste Wert ist schon teil des Mittelwertes
+        $analyseConfig3["meansRoll"]["TimeStampPos"]="Mid";                                             // wenn nicht Mid, wird zum Zeitstempel, an dem berechnet wurde abgespeichert
+        $resultday = $archiveOps->getValues($result,$analyseConfig3,($debug))["Values"];
+
+        $oelverbrauchID=$ar->gasolineID;
+        $gasoline=$archiveOps->getValues($oelverbrauchID,$analyseConfig1);
+        //print_r($gasoline);
+        $consumption=array(); $first=true;
+        foreach ($gasoline["Values"] as $entry)
+            {
+            if ($first)
+                {
+                $first=false;
+                $oldvalue=$entry["Value"];
+                $valueday=$oldvalue;
+                }
+            else
+                {
+                $dateday=date("d.m.Y",$entry["TimeStamp"]-12*60*60);            // in die Mitte des vorigen Tages bringen
+                $oldvalueday=$valueday;
+                $valueday=$entry["Value"]-$oldvalue;
+                if (($valueday/$oldvalueday)<2)
+                    {
+                    //echo "$dateday   ".str_pad(round($valueday,1),5)." ".str_pad(round($entry["Value"],1),12)."\n";
+                    $consumption[$dateday]=$valueday;
+                    }
+                $oldvalue=$entry["Value"];
+                }
+            }
+
+        //print_R($resultday);
+        $heatday=0; $heatsum=array(); $days=3; $first=true; $heatmean=false;
+        foreach ($resultday as $entry)
+            {
+            $dateday=date("d.m.Y",$entry["TimeStamp"]);
+            // calc 3 day average on the fly
+            $heatsum[$heatday]=$entry["Avg"];
+            $heatday++; 
+            if ($heatday>=$days) 
+                {
+                $heatday=0;            // Pointer of 3 days
+                if ($first) $first=false;
+                }
+            if ($first===false)
+                {
+                $heats=0;
+                for ($i=0;($i<$days);$i++) $heats += $heatsum[$i];
+                $heatmean = $heats/$days;
+                }
+
+            if (isset($consumption[$dateday])) 
+                {
+                $gasolinedaily=$consumption[$dateday];
+                $heatdiff=25-$entry["Avg"];
+                $efficiency=$gasolinedaily/$heatdiff;
+                }
+            else 
+                { 
+                $gasolinedaily=""; 
+                $efficiency=0.4; 
+                }
+            echo date("d.m.Y",$entry["TimeStamp"])."   ";
+            if ($heatmean) $text=str_pad(round($heatmean,1),6);
+            else $text = str_pad("",6); 
+            echo $text;
+            echo str_pad(round($entry["Avg"],1),12)."  ".str_pad($gasolinedaily,5)."  ".str_pad(round($efficiency,3)*100,5)."% | Min ".str_pad(round($entry["Min"],1),5)."  ".date("d.m.Y H:i",$entry["MinTime"])." | Max ".str_pad(round($entry["Max"],1),5)."  ".date("d.m.Y H:i",$entry["MaxTime"])."\n";
+
+            $html .= "<tr>";
+            $html .= "<td>".date("d.m.Y",$entry["TimeStamp"])."</td><td>".$text."</td>";
+            $html .= "<td>".round($entry["Avg"],1)."</td>";
+            $html .= "<td>".$gasolinedaily."</td>";
+            $html .= "<td>".(round($efficiency,3)*100)."%</td>";
+            $html .= "</tr>";
+            }
+
+        $html .= "</table>";        
+        return ($html);
+        }
     }
 
 
@@ -11221,6 +11289,136 @@ class AutosteuerungMeasure extends AutosteuerungFunktionen
     }
 
 
+    /*****************************************************************************************************
+    *
+    */
+    class Calculations
+        {
+
+        protected $events=array();
+
+        public function __construct()
+            {
+
+            }
+
+        /* Calculations::damping
+        * data serie damp with tau in hours, gets more smooth but also delayed
+        */
+        public function damping($data, $tauStunden, $debug=false)
+            {
+            $temp=array();
+            $index=0; $first=true;
+            $tauSekunden = $tauStunden * 3600;
+            $displayTime=time()-4*24*60*60; $displayData=false;
+
+            foreach ($data as $index=>$value)         // gedaempften verlauf erzeugen
+                {
+                $actTime=$value["TimeStamp"];
+                if (($actTime>$displayTime) && ($displayData))  echo str_pad($index,3)."   ".date("d.m.Y H:i:s",$actTime)."   ".str_pad($value["Value"]." °C",15);
+                if ($first)
+                    {
+                    $first=false;
+                    $tempGedaempft=$value["Value"];
+                    $temp[$index]["Value"]=$tempGedaempft;
+                    $temp[$index]["TimeStamp"]=$actTime;
+                    }
+                else
+                    {
+                    $dt = $value["TimeStamp"] - $oldtime;
+                    $dv = $value["Value"] - $tempGedaempft;
+                    if ($value["Value"]>0) $dvpct = round(abs($dv/$value["Value"]*100),0);
+                    else $dvpct=100;
+                    if ($dvpct>20) 
+                        {
+                        if ($debug) echo str_pad($index,3)."   ".date("d.m.Y H:i:s",$actTime)."   ".str_pad($value["Value"]." ",15)." -->  detected event $dt secs $dv $dvpct \n";
+                        $tempGedaempft = $tempGedaempft + $dv; 
+                        $dvregistered=$dv;
+                        $dv=0;
+                        $item=array();
+                        $item["TimeStamp"]=$actTime; 
+                        $item["Value"]=$dvregistered;
+                        $item["Type"]="unexpected change";
+                        $this->event[]=$item;
+                        }                
+                    // PT1-Filter Glättungskoeffizient Alpha: Alpha = 1 - e^(-dt / Tau)
+                    $alpha = 1 - exp(-$dt / $tauSekunden);
+                    // Formel: T_neu = T_alt + Alpha * (T_aktuell - T_alt)
+                    $tempGedaempft = $tempGedaempft + $alpha * ($value["Value"] - $tempGedaempft);
+                    if (($actTime>$displayTime) && ($displayData)) echo str_pad(round($tempGedaempft,2)."  ",12);
+                    $temp[$index]["Value"]=$tempGedaempft;
+                    $temp[$index]["TimeStamp"]=$actTime;
+                    }
+                if (($actTime>$displayTime) && ($displayData)) echo "\n";
+                $oldtime=$value["TimeStamp"];
+                $oldValue=$value["Value"];   
+                $index++;             
+                }
+            return ($temp);
+            }
+
+        public function getEvent()
+            {
+            return ($this->event);
+            }
+
+
+        /* Calculations::lasttime
+        * reads a time serie and looks for an approbriate value to find the difference of vaues between the given time span
+        * one value a day adjustment, if the value is the same or the span becomes too short. expand the series slightly by prev value
+        */
+        function lasttime($liter,$targettime,$event=array(),$debug=false)
+            {
+            $first=true; 
+            $start=false; $found=false; $actual=false;
+            foreach ($liter as $entry)
+                {
+                if ($debug>1) echo "   ".str_pad($entry["Value"],10).str_pad(date("d.m.Y H:i",$entry["TimeStamp"]),20);
+                if ($first)
+                    {
+                    //print_R($entry);
+                    $first=false;
+                    }
+                if ($found)
+                    {
+                    $actual=$entry["Value"];
+                    }
+                else
+                    {
+                    if ($entry["TimeStamp"]>$targettime) 
+                        {
+                        $start=$entry["Value"];
+                        $startTime=$entry["TimeStamp"];                    
+                        //if ($debug) echo "found on ".date("d.m.Y H:i",$entry["TimeStamp"]);
+                        if ($debug) echo "found, delay deviation ".nf($entry["TimeStamp"]-$targettime,"s");
+                        $found=true;
+                        if (($entry["TimeStamp"]-$targettime)>(4*60*60))
+                            {
+                            if ($debug) echo " bigger than 4 hours, do prev value";
+                            $start=$prev; 
+                            $startTime=$prevTime;
+                            $actual=$entry["Value"];
+                            }
+                        if ( $debug && ($debug<2)) echo "\n";
+                        }
+                    $prev=$entry["Value"];
+                    $prevTime=$entry["TimeStamp"];                
+                    }
+                if ($debug>1) echo "\n";
+                }
+            foreach ($event as $entry)
+                {
+                if ($entry["TimeStamp"]>$startTime) 
+                    {
+                    if ($debug) echo "Event found in periode ".json_encode($entry)."\n";
+                    $start = $start + $entry["Value"];
+                    }
+                }            
+            return ([$actual,$start]);
+            }
+        }
+
+
 /********************************************************************************************
  *
  *	Implementierte Applikationen:
@@ -11526,7 +11724,7 @@ function Status($params,$status,$variableID,$simulate=false,$wertOptInput="",$de
                         break;
                     }	
                 } /* Ende foreach Befehl */
-            if ($debug) echo "        EvaluateCommand abgeschlossen, Aufruf Befehl ExecuteCommand mit : ".json_encode($command[$entry])."\n";            
+            if ($debug) echo "      EvaluateCommand abgeschlossen, Aufruf Befehl ExecuteCommand mit : ".json_encode($command[$entry])."\n";            
             $result=$auto->ExecuteCommand($command[$entry],$simulate,$debug);   
                                                         // für Status
             if (isset($result["COMMANDLINE"])) $command[$entry]["COMMANDLINE"]=$result["COMMANDLINE"];

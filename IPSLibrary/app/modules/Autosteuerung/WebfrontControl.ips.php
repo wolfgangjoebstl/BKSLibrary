@@ -153,6 +153,8 @@ IPSUtils_Include ('DeviceManagement_Library.class.php', 'IPSLibrary::app::module
                 break;
             case "MEASUREMENT":
                 $ar = new AutosteuerungRegler();            // Heizungssteuerung, immer in der Loop
+                $ars = new AutosteuerungReglerStatistics();
+
                 $ar->DoHeating($categoryIdAS_Autosteuerung);  
                 $SchalterHeatingPowerID     = $ar->powerOnFunctionID;               // Function Switch On/off/Auto, On/Off with Delay
                 $SchalterHeatingTimerID     = $ar->powerOnTimerID;                  // das Delay festlegen
@@ -344,17 +346,17 @@ if ($_IPS['SENDER']=="WebFront")
             $log->LogNachrichten("Heating Note \"".$function."\" \"".$timer."\" aufgerufen");        // wird im Webfront Tab Autosteuerung angezeigt
 
             $ar->getSwitchPressed($function,$timer);            // calls entry points to state engine
-            $html=$ar->doStatus();
+            $html=$ars->doStatus(["style"=>"Tile","timer"=>"show"]);             // shows Timer Row
             SetValue($ar->heatingStatus,$html);
             break;
         case $SchalterTimerPulsMinusID:
             $ar->getTimerSetPressed(GetValueIfFormatted($SchalterTimerPulsMinusID));
-            $html=$ar->doStatus();
+            $html=$ars->doStatus(["style"=>"Tile","timer"=>"show"]);          // shows Timer Row
             SetValue($ar->heatingStatus,$html);
             break;        
         case $SchalterHeatingTimerID:
             $ar->getTimerSetPressed(GetValueIfFormatted($SchalterHeatingTimerID));
-            $html=$ar->doStatus();
+            $html=$ars->doStatus(["style"=>"Tile","timer"=>"show"]);      // shows Timer Row
             SetValue($ar->heatingStatus,$html);
             break;        
         case $SchalterSortDevMan_ID:

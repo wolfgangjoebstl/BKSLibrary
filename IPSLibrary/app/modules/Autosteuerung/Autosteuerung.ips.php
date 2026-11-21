@@ -38,6 +38,8 @@ IPSUtils_Include ('IPSComponentLogger.class.php', 'IPSLibrary::app::core::IPSCom
 IPSUtils_Include ("Autosteuerung_Configuration.inc.php","IPSLibrary::config::modules::Autosteuerung");
 IPSUtils_Include ("Autosteuerung_Class.inc.php","IPSLibrary::app::modules::Autosteuerung");
 
+global $_IPS;
+
 /******************************************************
  *
  *				INIT
@@ -89,6 +91,8 @@ IPSUtils_Include ("Autosteuerung_Class.inc.php","IPSLibrary::app::modules::Autos
     $categoryId_Autosteuerung  = CreateCategory("Ansteuerung", $CategoryIdData, 10);
 
     $ar = new AutosteuerungRegler();            // Heizungssteuerung, immer in der Loop
+    $ars = new AutosteuerungReglerStatistics();
+
     $ar->DoHeating($categoryId_Autosteuerung);
  
     if ($ar->getHeatingMode())
@@ -489,7 +493,7 @@ if ($_IPS['SENDER']=="TimerEvent")
             //AutosteuerungRegler
             $ar->processOnTimer();
             $ar->processStateEngine();
-            $html=$ar->doStatus();
+            $html=$ars->doStatus(["style"=>"Tile"]);
             SetValue($ar->heatingStatus,$html);
 
             $changesDetected=$auto->statusMonitorSteuerung($debug);            //true für Debug

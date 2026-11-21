@@ -447,6 +447,12 @@
     $inputMeasurement = CreateVariable("Nachricht_Input",3,$categoryId_NachrichtenMeasurement, 0, "",null,null,""  );     /* Nachrichtenzeilen werden automatisch von der Logging Klasse gebildet */
     $log_AlarmMeasurement=new Logging($setup["LogDirectory"]."Measurement.csv",$inputMeasurement,IPS_GetName(0).";Measurement;");
 
+    // AutosteuerungSwitch
+    $categoryId_NachrichtenSwitch    = CreateCategory('Nachrichtenverlauf-Switch',   $CategoryIdData, 20);
+    $inputSwitch = CreateVariable("Nachricht_Input",3,$categoryId_NachrichtenSwitch, 0, "",null,null,""  );     /* Nachrichtenzeilen werden automatisch von der Logging Klasse gebildet */
+    $log_SwitchLogging=new Logging($setup["LogDirectory"]."SwitchLogging.csv",$inputSwitch,IPS_GetName(0).";SwitchLogging;");
+
+    // Anwesenheitssimulation, Wochenplan
 	$categoryId_Schaltbefehle = CreateCategory('Schaltbefehle-Anwesenheitssimulation',   $CategoryIdData, 20);
     $inputSchalt=CreateVariable("Schaltbefehle",3,$categoryId_Schaltbefehle, 0,'',null,'');
     //$categoryId_Wochenplan = CreateCategory('Wochenplan-Stromheizung',   $CategoryIdData, 20);
@@ -534,20 +540,25 @@
 
 		/* Spezialfunktionen hier abarbeiten, default am Ende des Switches 
          * wenn OWNTAB in der Config den richtigen Namen hat, gibt es einen eigenen Tab, sonst alle Variablen gemeinsam geordnet als Gruppen in Autosteuerung 
+         *      Floorplan
          *      Anwesenheitserkennung       OWNTAB=>Erkennung
          *      Alarmanlage                 OWNTAB=>Sicherheit
          *      GutenMorgenWecker
          *      VentilatorSteuerung
          *      AnwesenheitsSimulation       OWNTAB->Schaltbefehle
+         *      Measurement
          *      StromHeizung                 OWNTAB=>Wochenplan
          *      GartenSteuerung             OWNTAB=>Gartensteuerung
          *      Alexa                       OWNTAB=>Alexa
          *      Private
          *      Logging
+         *      SilentMode
          *      Control
+         *      Tracking
          *      MonitorMode
-         *      SientMode
          *      Denon
+         *      
+         *      
          *
          */
     	switch (strtoupper($AutoSetSwitch["TABNAME"]))          // das ist der Key, standardisiserte Namen
@@ -1009,6 +1020,13 @@
                 if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste */
                     {  				
 			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputControl;											/* Darstellung rechts im Webfront */				
+                    }
+				break;
+			case "SWITCHLOGGING":
+                $webfront_links[$AutosteuerungID]=array_merge($webfront_links[$AutosteuerungID],defineWebfrontLink($AutoSetSwitch,'SwitchLogging'));             
+                if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste */
+                    {  				
+			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputSwitch;											/* Darstellung rechts im Webfront */				
                     }
 				break;
 			case "TRACKING":

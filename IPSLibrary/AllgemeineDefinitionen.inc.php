@@ -16174,7 +16174,7 @@ class geoOps
         {
         protected $convertdata;
 
-        function __construct()
+        function __construct($debug=false)
             {
             // Location Control
             $modulhandling = new ModuleHandling();		// true bedeutet mit Debug    
@@ -16203,7 +16203,7 @@ class geoOps
                     }
                 if ($rise>24*60*60) $rise = $rise - (24*60*60);
                 if ($dawn>24*60*60) $dawn = $dawn - (24*60*60);
-                echo "from 00:00 onwards rise in ".nf($rise,"sec")." dawn in ".nf($dawn,"sec")."   \n";
+                if ($debug) echo "from 00:00 onwards rise in ".nf($rise,"sec")." dawn in ".nf($dawn,"sec")."   \n";
                 }
 
             // mann könnte noch mehr datenpunkte definieren
@@ -16217,7 +16217,7 @@ class geoOps
             );
             ksort($convert);
             $this->convertdata=$convert;
-            print_r($this->convertdata);
+            if ($debug) print_r($this->convertdata);
             }
 
         function daystart()

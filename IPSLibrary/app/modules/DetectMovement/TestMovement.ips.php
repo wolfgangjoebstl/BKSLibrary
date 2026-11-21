@@ -128,16 +128,19 @@ if ($_IPS['SENDER']=="Execute")
 		{
 		$inst_modules.="    ".str_pad($name,30)." ".$modules."\n";
 		}
-	echo $inst_modules."\n\n";
-
-	if (isset ($installedModules["DetectMovement"])) { echo "Modul DetectMovement ist installiert.\n"; } else { echo "Modul DetectMovement ist NICHT installiert.\n"; $fatalerror=true; }
-	if (isset ($installedModules["EvaluateHardware"])) { echo "Modul EvaluateHardware ist installiert.\n"; } else { echo "Modul EvaluateHardware ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["RemoteReadWrite"])) { echo "Modul RemoteReadWrite ist installiert.\n"; } else { echo "Modul RemoteReadWrite ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["RemoteAccess"])) { echo "Modul RemoteAccess ist installiert.\n"; } else { echo "Modul RemoteAccess ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["IPSMessageHandler"])) { echo "Modul IPSMessageHandler ist installiert.\n"; } else { echo "Modul IPSMessageHandler ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["CustomComponent"])) { echo "Modul CustomComponent ist installiert.\n"; } else { echo "Modul CustomComponent ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["Autosteuerung"])) { echo "Modul Autosteuerung ist installiert.\n"; } else { echo "Modul Autosteuerung ist NICHT installiert.\n"; $fatalerror=true;}
-	if (isset ($installedModules["OperationCenter"])) { echo "Modul OperationCenter ist installiert.\n"; } else { echo "Modul OperationCenter ist NICHT installiert.\n"; $fatalerror=true;}
+	if ($debug) 
+        {
+        echo $inst_modules."\n\n";
+        if (isset ($installedModules["DetectMovement"])) { echo "Modul DetectMovement ist installiert.\n"; } else { echo "Modul DetectMovement ist NICHT installiert.\n"; $fatalerror=true; }
+        if (isset ($installedModules["EvaluateHardware"])) { echo "Modul EvaluateHardware ist installiert.\n"; } else { echo "Modul EvaluateHardware ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["RemoteReadWrite"])) { echo "Modul RemoteReadWrite ist installiert.\n"; } else { echo "Modul RemoteReadWrite ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["RemoteAccess"])) { echo "Modul RemoteAccess ist installiert.\n"; } else { echo "Modul RemoteAccess ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["IPSMessageHandler"])) { echo "Modul IPSMessageHandler ist installiert.\n"; } else { echo "Modul IPSMessageHandler ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["CustomComponent"])) { echo "Modul CustomComponent ist installiert.\n"; } else { echo "Modul CustomComponent ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["Autosteuerung"])) { echo "Modul Autosteuerung ist installiert.\n"; } else { echo "Modul Autosteuerung ist NICHT installiert.\n"; $fatalerror=true;}
+        if (isset ($installedModules["OperationCenter"])) { echo "Modul OperationCenter ist installiert.\n"; } else { echo "Modul OperationCenter ist NICHT installiert.\n"; $fatalerror=true;}
+        }
+        
 	if ($fatalerror==true)
 		{
 		echo "!!!!Fatal Error.!!!!\n";

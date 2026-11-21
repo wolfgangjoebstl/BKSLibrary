@@ -107,7 +107,7 @@
         private $configuration;                                         // class configuration
         private $heatconfiguration,$heatgroupconfiguration, $heatprogramconfiguration;                                  // switch configuration
 
-        protected $debug=false;
+        protected $debug=false,$logging=false;
 
 		/**
 		 * @public
@@ -127,6 +127,16 @@
 			$lightId = IPSUtil_ObjectIDByPath('Program.IPSLibrary.data.modules.IPSLight',true);
 			if ($lightId) echo "IPSHeat_Manager : IPSLight is depricated, deinstall soon.\n";
 
+            IPSUtils_Include ('IPSModuleManager.class.php', 'IPSLibrary::install::IPSModuleManager');
+        	$repository = 'https://raw.githubusercontent.com//wolfgangjoebstl/BKSLibrary/master/';
+            $moduleManager = new IPSModuleManager('Autosteuerung',$repository);
+        	$CategoryIdData     = $moduleManager->GetModuleCategoryID('data');
+            // AutosteuerungSwitch
+        	IPSUtils_Include ('IPSComponentLogger.class.php', 'IPSLibrary::app::core::IPSComponent::IPSComponentLogger');
+            $categoryId_NachrichtenSwitch    = CreateCategory('Nachrichtenverlauf-Switch',   $CategoryIdData, 20);
+            $inputSwitch = CreateVariable("Nachricht_Input",3,$categoryId_NachrichtenSwitch, 0, "",null,null,""  );     /* Nachrichtenzeilen werden automatisch von der Logging Klasse gebildet */
+            $this->logging=new Logging("No-Output",$inputSwitch,IPS_GetName(0).";SwitchLogging;");
+            //if ($this->logging) echo "IPSHeat_Manager Logging\n";
 			$this->ipsOps = new ipsOps();
             $this->setConfiguration(true);         //donotupdateSwitch, true is no update
             $this->setHeatConfiguration();
@@ -495,81 +505,81 @@
             }
 
 
-    /* getConfig_xID 
-     * immer gleiche Vereinheitlichung der Auswertung für OIDs, auch in Gartensteuerung
-     * kann ein Integerwert oder ein String sein
-     * wenn String kann es ein Wert aus IPSHeat sein
-     *
-     * der Reihe nach in Switch Group und Program schauen ob der Name bekannt ist
-     * wenn eine Zahl, dann schauen ob der Ort der Ort vernuenftig ist
-     */
+        /* getConfig_xID 
+        * immer gleiche Vereinheitlichung der Auswertung für OIDs, auch in Gartensteuerung
+        * kann ein Integerwert oder ein String sein
+        * wenn String kann es ein Wert aus IPSHeat sein
+        *
+        * der Reihe nach in Switch Group und Program schauen ob der Name bekannt ist
+        * wenn eine Zahl, dann schauen ob der Ort der Ort vernuenftig ist
+        */
 
-    public function getConfig_xID($configID,$debug=false)
-        {
-        $result=false;    
-        if ((integer)$configID==0)      // eine Konvertierung des Strings führt zu keiner Zahl, daher den Namen suchen    
+        public function getConfig_xID($configID,$debug=false)
             {
-            if ($debug) echo "   Alternative Erkennung der von \"$configID\", String als OID Wert angegeben, jetzt in Stromheizung/IPLights schauen ob vorhanden.\n";
-            $result=array();
-            $lightName=$configID;
-            $switchId = @$this->GetSwitchIdByName($lightName);
-            $groupId = @$this->GetGroupIdByName($lightName);
-            $programId = @$this->GetProgramIdByName($lightName);
-            //echo "IPSHeat Switch ".$switchId." Group ".$groupId." Program ".$programId."\n";
-            if ($switchId)
+            $result=false;    
+            if ((integer)$configID==0)      // eine Konvertierung des Strings führt zu keiner Zahl, daher den Namen suchen    
                 {
-                $result["ID"]=$switchId;
-                $result["TYP"]="Switch";
-                $result["NAME"]=$lightName;
-                $result["MODULE"]="IPSHeat";
-                }
-            elseif ($groupId)
-                {	
-                $result["ID"]=$groupId;
-                $result["TYP"]="Group";
-                $result["NAME"]=$lightName;
-                $result["MODULE"]="IPSHeat";
-                }
-            elseif ($programId)
-                {	
-                $result["ID"]=$programId;
-                $result["TYP"]="Program";
-                $result["NAME"]=$lightName;
-                $result["MODULE"]="IPSHeat";
-                }
-            }
-        else        // wenn sich der String als integer Zahl auflösen lässt, auch diese Zahl nehmen, Achtung bei Zahlen im String !!!
-            {
-            $oid=(integer)$configID;             // wenn eh eine Zahl dann check ob im Richtigen Bereich, result ausfüllen
-            if ($oid !== false) 
-                {
+                if ($debug) echo "   Alternative Erkennung der von \"$configID\", String als OID Wert angegeben, jetzt in Stromheizung/IPLights schauen ob vorhanden.\n";
                 $result=array();
-                $result["ID"]=$oid;
-                $path=IPS_GetLocation($oid);
-                $pathArray=explode('\\',$path);
-                print_R($pathArray);                
-                if ($pathArray[4] == "Stromheizung")  
+                $lightName=$configID;
+                $switchId = @$this->GetSwitchIdByName($lightName);
+                $groupId = @$this->GetGroupIdByName($lightName);
+                $programId = @$this->GetProgramIdByName($lightName);
+                //echo "IPSHeat Switch ".$switchId." Group ".$groupId." Program ".$programId."\n";
+                if ($switchId)
                     {
-                    switch ($pathArray[5])
-                        {
-                        case "Switches":
-                            $result["TYP"]="Switch";
-                            break;
-                        default:
-                            $result["TYP"]=$pathArray[5];
-                            break;
-                        }
-                    $result["NAME"]=IPS_GetName($oid);
+                    $result["ID"]=$switchId;
+                    $result["TYP"]="Switch";
+                    $result["NAME"]=$lightName;
                     $result["MODULE"]="IPSHeat";
-
-                    if (@IPS_VariableExists($oid)) return($result);
-                    if (@IPS_ObjectExists($oid)) return($result);                     // die Switching Instanz
                     }
-                return (false);                                             // vielleicht eine korrekte Evaluierung der Zahl, aber die Variable gibt es nicht 
-                }		
-            }            
-        return ($result);
-        }
+                elseif ($groupId)
+                    {	
+                    $result["ID"]=$groupId;
+                    $result["TYP"]="Group";
+                    $result["NAME"]=$lightName;
+                    $result["MODULE"]="IPSHeat";
+                    }
+                elseif ($programId)
+                    {	
+                    $result["ID"]=$programId;
+                    $result["TYP"]="Program";
+                    $result["NAME"]=$lightName;
+                    $result["MODULE"]="IPSHeat";
+                    }
+                }
+            else        // wenn sich der String als integer Zahl auflösen lässt, auch diese Zahl nehmen, Achtung bei Zahlen im String !!!
+                {
+                $oid=(integer)$configID;             // wenn eh eine Zahl dann check ob im Richtigen Bereich, result ausfüllen
+                if ($oid !== false) 
+                    {
+                    $result=array();
+                    $result["ID"]=$oid;
+                    $path=IPS_GetLocation($oid);
+                    $pathArray=explode('\\',$path);
+                    print_R($pathArray);                
+                    if ($pathArray[4] == "Stromheizung")  
+                        {
+                        switch ($pathArray[5])
+                            {
+                            case "Switches":
+                                $result["TYP"]="Switch";
+                                break;
+                            default:
+                                $result["TYP"]=$pathArray[5];
+                                break;
+                            }
+                        $result["NAME"]=IPS_GetName($oid);
+                        $result["MODULE"]="IPSHeat";
+
+                        if (@IPS_VariableExists($oid)) return($result);
+                        if (@IPS_ObjectExists($oid)) return($result);                     // die Switching Instanz
+                        }
+                    return (false);                                             // vielleicht eine korrekte Evaluierung der Zahl, aber die Variable gibt es nicht 
+                    }		
+                }            
+            return ($result);
+            }
 
         /* Summarizes the Group Identifiers in one table
          * Bei Debug gibt er den Input aus, Ergebnis ist ein einfaches array mit allen Group OIDs
@@ -730,26 +740,32 @@
 						{
 						case IPSHEAT_TYPE_SWITCH:
 							if ($debug) echo "IPS_HeatManager SetValue Type Switch SetValue; ".$variableId."  (".IPS_GetName($variableId).") ".$value."\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue Switch '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							$this->SetSwitch($variableId, $value, true, true, $debug);
 							break;
 						case IPSHEAT_TYPE_DIMMER:
 							if ($debug) echo "IPS_HeatManager SetValue Type Dimmer SetDimmer($variableId (".IPS_GetName($variableId)."),$value)\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue Dimmer '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							$this->SetDimmer($variableId, $value);
 							break;
 						case IPSHEAT_TYPE_RGBW:
 							if ($debug) echo "IPS_HeatManager SetValue Type RGBW SetRGBW; ".$variableId."  (".IPS_GetName($variableId).") ".$value."\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue RGBW '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							$this->SetRGBW($variableId, $value, true, true, $debug);
 							break;                            
 						case IPSHEAT_TYPE_RGB:
 							if ($debug) echo "IPS_HeatManager SetValue Type RGB SetRGB; ".$variableId."  (".IPS_GetName($variableId).") ".$value."\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue RGB '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							$this->SetRGB($variableId, $value, true, true, $debug);
 							break;
 						case IPSHEAT_TYPE_AMBIENT:
 							if ($debug) echo "IPS_HeatManager SetValue Type Ambient SetAmbient; ".$variableId."  (".IPS_GetName($variableId).") ".$value."\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue Ambient '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							$this->SetAmbient($variableId, $value);
 							break;
 						case IPSHEAT_TYPE_SET:
 							if ($debug) echo "IPS_HeatManager SetValue Type Heat SetHeat; ".$variableId."  (".IPS_GetName($variableId).") ".$value."\n";
+                            if ($this->logging) $this->logging->LogNachrichten('SetValue Heat '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 							//echo "     ".$configName."\n";
 							$this->SetHeat($variableId, $value,true, true, $debug,$exectime);
 							break;
@@ -758,9 +774,11 @@
 						}
 					break;
 				case $this->groupCategoryId:
+                    if ($this->logging) $this->logging->LogNachrichten('SetValue Group '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 					$this->SetGroup($variableId, $value);
 					break;
 				case $this->programCategoryId:
+                    if ($this->logging) $this->logging->LogNachrichten('SetValue Program '.$variableId.';'.IPS_GetName($variableId).'.'.$value);
 					$this->SetProgram($variableId, $value);
 					break;
 				default:
@@ -872,9 +890,13 @@
 			}
 		}
 
-		/**
-		 * @public
-		 *
+		/* IPSHeat_Manager::SetRGBW
+         * beinhaltet auch Ambience
+		 * es gibt einen Wert und eine ID, nix tun wenn value gleich dem gespeicherten Wert der ID ist
+		 * kann ein Schaltzustand, #Color eine Farbe, #ColTemp ein Ambience Wert oder #level ein Level sein
+         * aus der VariableID den Confignamen, also den BasisNamen ist gleich Schalter herausfinden und daraus alle Zusatzwerte bilden.
+         * je nachdem zu welcher ID die VariableID passt, dieser Wert soll verändert werden
+         *
 		 * Setzt den Wert einer RGBW Farb Variable anhand der zugehörigen ID
          * das können besondere Ledstripes sein oder eine Huelampe die beides kann, Ambience und Farbe
 		 *
@@ -1304,18 +1326,25 @@
 			}
 		}
 
-		/**
-		 * @public
-		 *
-		 * Setzt den Wert einer Programm Variable anhand der zugehörigen ID
-		 *
+		/* IPSHeat_Manager::SetProgram
+         * Setzt den Wert einer Programm Variable anhand der zugehörigen ID
+		 * value zeigt auf den Index in der Reihenfolge des Auftretens
+		 * 'SchlafzimmerProgram'  	=>	array('Aus'  	=>	array(IPSHEAT_PROGRAMOFF ....
+		 *      IPSHEAT_PROGRAMON       Auflistung von Switches getrennt durch , dann je nach Typ ein true
+         *      IPSHEAT_PROGRAMOFF      Auflistung von Switches getrennt durch , dann je nach Typ ein false
+		 *      IPSHEAT_PROGRAMLEVEL    Auflistung Name,Wert hinereinander, Abarbeitung mit Schleife:  SetDimmer mit true und dann der Level
+         *      IPSHEAT_PROGRAMRGB      Auflistung Name,Wert,Rot,Gruen,Blau hinereinander, Abarbeitung mit Schleife, SetRGB
+         * Bearbeitung erfolgt immer nach Typ: IPSHEAT_TYPE_SWITCH,IPSHEAT_TYPE_DIMMER,IPSHEAT_TYPE_RGB
+         *
+         * Todo:
+         *
 		 * @param int $variableId ID der Programm Variable
 		 * @param bool $value Neuer Wert der Programm Variable
 		 */
 		public function SetProgram($programId, $value) {
 			$programName     = IPS_GetName($programId);
 			$programConfig   = IPSHeat_GetProgramConfiguration();
-			$programKeys     = array_keys($programConfig[$programName]);
+			$programKeys     = array_keys($programConfig[$programName]);            // alle keys in ein array schreiben, damit sind sie mit Value indexierbar
 			if ($value>(count($programKeys)-1)) { 
 				$value=0;
 			}
@@ -1333,14 +1362,20 @@
 						$switchId = $this->GetSwitchIdByName($switchName);
 						$configLights = IPSHeat_GetHeatConfiguration();
 						$lightType    = $configLights[$switchName][IPSHEAT_TYPE];
-						if ($lightType==IPSHEAT_TYPE_SWITCH) {
-							$this->SetSwitch($switchId, true);
-						} elseif ($lightType==IPSHEAT_TYPE_DIMMER) {
-							$this->SetDimmer($switchId, true);
-						} elseif ($lightType==IPSHEAT_TYPE_RGB) {
-							$this->SetRGB($switchId, true);
-						} else {
-							trigger_error('Unknown LightType '.$lightType.' for Light '.$configName);
+						switch ($lightType) {
+                            case IPSHEAT_TYPE_SWITCH:
+							    $this->SetSwitch($switchId, true);
+                                break;
+						    case IPSHEAT_TYPE_DIMMER:
+							    $this->SetDimmer($switchId, true);
+                                break;
+						    case IPSHEAT_TYPE_RGB:
+						    case IPSHEAT_TYPE_RGBW:
+							    $this->SetRGB($switchId, true);
+                                break;
+						    default:
+							    trigger_error('Unknown LightType '.$lightType.' for Light '.$switchName);
+                                break;
 						}
 					}
 				}
@@ -1354,15 +1389,22 @@
 						$switchId = $this->GetSwitchIdByName($switchName);
 						$configLights = IPSHeat_GetHeatConfiguration();
 						$lightType    = $configLights[$switchName][IPSHEAT_TYPE];
-						if ($lightType==IPSHEAT_TYPE_SWITCH) {
-							$this->SetSwitch($switchId, false);
-						} elseif ($lightType==IPSHEAT_TYPE_DIMMER) {
-							$this->SetDimmer($switchId, false);
-						} elseif ($lightType==IPSHEAT_TYPE_RGB) {
-							$this->SetRGB($switchId, false);
-						} else {
-							trigger_error('Unknown LightType '.$lightType.' for Light '.$configName);
+						switch ($lightType) {
+                            case IPSHEAT_TYPE_SWITCH:
+							    $this->SetSwitch($switchId, false);
+                                break;
+						    case IPSHEAT_TYPE_DIMMER:
+							    $this->SetDimmer($switchId, false);
+                                break;
+						    case IPSHEAT_TYPE_RGB:
+						    case IPSHEAT_TYPE_RGBW:
+							    $this->SetRGB($switchId, false);
+                                break;
+						    default:
+							    trigger_error('Unknown LightType '.$lightType.' for Light '.$switchName);
+                                break;
 						}
+
 					}
 				}
 			}

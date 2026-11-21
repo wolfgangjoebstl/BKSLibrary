@@ -1284,7 +1284,8 @@
                 {
                 //function CreateVariable ($Name, $Type, $ParentId, $Position=0, $Profile="", $Action=null, $ValueDefault='', $Icon='') {
                 //function CreateVariableByName($parentID, $name, $type, $profile=false, $ident=false, $position=0, $action=false, $default=false)
-                $statusID=CreateVariable("Gesamtauswertung_".$group,$format[0],$this->Detect_DataID,1000, $format[1], null,false);           // format = [type,profile], wenn vorhanden ist das das format vom vereinheitlichten Spiegelregister
+                $statusID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,$format[0],$format[1],"",1000, null,false);
+                //$statusID=CreateVariable("Gesamtauswertung_".$group,$format[0],$this->Detect_DataID,1000, $format[1], null,false);           // format = [type,profile], wenn vorhanden ist das das format vom vereinheitlichten Spiegelregister
                 if ($debug) echo "      Variable Gesamtauswertung_".$group." mit OID $statusID ist Type und Format : ".$this->cloneProfileandType($statusID,true)."\n";
                 
                 $archiveHandlerID=IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
@@ -2269,11 +2270,14 @@
 				$moid=$this->getMirrorRegister($oid);              // $this->Detect_DataID nicht benötigt
 				if ($moid !== false) $status1=$status1 || GetValue($moid);
 				}
-			if ($debug) echo "  Gruppe ".$group." hat neuen Status, Wert ohne Delay: ".(integer)$status."  mit Delay:  ".(integer)$status1."\n";
-			$statusID=CreateVariable("Gesamtauswertung_".$group,0,$this->MoveAuswertungID,1000, '~Motion', null,false);
+			if ($debug) echo "  $statusID, Gruppe ".$group." hat neuen Status, Wert ohne Delay: ".(integer)$status."  mit Delay:  ".(integer)$status1."\n";
+            $statusID=CreateVariableByName($this->MoveAuswertungID,"Gesamtauswertung_".$group,0,'~Motion',"",1000, null,false);
+			//$statusID=CreateVariable("Gesamtauswertung_".$group,0,$this->MoveAuswertungID,1000, '~Motion', null,false);
 			SetValue($statusID,$status1);
-			$status1ID=CreateVariable("Gesamtauswertung_".$group,0,$this->Detect_DataID,1000, '~Motion', null,false);
+            $status1ID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,0,'~Motion',"",1000, null,false);
+			//$status1ID=CreateVariable("Gesamtauswertung_".$group,0,$this->Detect_DataID,1000, '~Motion', null,false);
 			SetValue($status1ID,$status);
+            if ($debug) echo "write Values to $status1ID/$statusID \n";
 			
   			$archiveHandlerID=IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
      		AC_SetLoggingStatus($archiveHandlerID,$statusID,true);
@@ -2448,7 +2452,8 @@
             $status=$status/$i;
             $status1=$status1/$i;
 			if ($debug) echo "  Gruppe ".$group." hat neuen Status,  im Log Register:  ".(integer)$status1." in Auswertung\n";
-			$statusID=CreateVariable("Gesamtauswertung_".$group,1,$this->Detect_DataID,1000, 'Helligkeit', null,false);         // Integer
+            $statusID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,1,'Helligkeit',"",1000, null,false);            
+			//$statusID=CreateVariable("Gesamtauswertung_".$group,1,$this->Detect_DataID,1000, 'Helligkeit', null,false);         // Integer
 			SetValue($statusID,$status1);
 			
   			$archiveHandlerID=IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
@@ -2617,7 +2622,8 @@
             $statusID=@IPS_GetObjectIDByName("Gesamtauswertung_".$group,$this->Detect_DataID);
 			if ($statusID===false) 
                 {
-                $statusID=CreateVariable("Gesamtauswertung_".$group,0,$this->Detect_DataID,1000, '~Motion', null,false);
+                $statusID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,0,'~Motion',"",1000, null,false);            
+                //$statusID=CreateVariable("Gesamtauswertung_".$group,0,$this->Detect_DataID,1000, '~Motion', null,false);
                 $archiveHandlerID=IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
                 AC_SetLoggingStatus($archiveHandlerID,$statusID,true);
                 AC_SetAggregationType($archiveHandlerID,$statusID,0);      /* normaler Wwert */
@@ -3038,9 +3044,9 @@
 			if ($debug) echo "\nDetect HeatControl Gruppe ".$group." behandeln. Ergebnisse werden in ".$this->Detect_DataID." (".IPS_GetName($this->Detect_DataID).") gespeichert.\n";
 			$config=$this->ListEvents($group);
             $power = $this->CalcGroup($config);
-            /* Herausfinden wo die Variablen gespeichert, damit im selben Bereich auch die Auswertung abgespeichert werden kann */
-            $statusID=CreateVariable("Gesamtauswertung_".$group,2,$this->Detect_DataID,1000, "~Power", null, null);
-			//$statusID=CreateVariable("Gesamtauswertung_".$group,2,$this->Detect_DataID,1000, '~Power', null,false);
+            // Herausfinden wo die Variablen gespeichert, damit im selben Bereich auch die Auswertung abgespeichert werden kann 
+            $statusID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,2,'~Power',"",1000, null,null);            
+            //$statusID=CreateVariable("Gesamtauswertung_".$group,2,$this->Detect_DataID,1000, "~Power", null, null);
             if ($debug) echo "Gesamtauswertung_".$group." ist auf OID : ".$statusID."\n";
             SetValue($statusID,$power);
 			
@@ -3225,7 +3231,8 @@
             $status=$status/$i;
             $status1=$status1/$i;
 			if ($debug) echo "  Gruppe ".$group." hat neuen Status, Wert: ".(integer)$status."  im Mirror register:  ".(integer)$status1."\n";
-			$statusID=CreateVariable("Gesamtauswertung_".$group,2,$this->Detect_DataID,1000, '~Temperature', null,false);
+            $statusID=CreateVariableByName($this->Detect_DataID,"Gesamtauswertung_".$group,2,'~Temperature',"",1000, null,null);            
+			//$statusID=CreateVariable("Gesamtauswertung_".$group,2,$this->Detect_DataID,1000, '~Temperature', null,false);
 			SetValue($statusID,$status);
 			
   			$archiveHandlerID=IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
