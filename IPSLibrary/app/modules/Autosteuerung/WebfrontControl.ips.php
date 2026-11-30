@@ -1,6 +1,7 @@
 <?php
 
 /* Webfront_Control für Autosterung
+ * für Tastendrücken im Webfront
  * deckt den Rest der nicht von Autosteuerung script direkt gemacht wird.
  *
  *
@@ -24,8 +25,12 @@ IPSUtils_Include ('DeviceManagement_Library.class.php', 'IPSLibrary::app::module
 	$CategoryIdData     = $moduleManager->GetModuleCategoryID('data');
     $categoryIdAS_Autosteuerung = IPS_GetCategoryIDByName("Ansteuerung", $CategoryIdData);
 
-    if ($_IPS['SENDER']=="Execute") $debug=true;
-    else $debug=false; 
+    $debug=false; 
+    if ($_IPS['SENDER']=="Execute") 
+        {
+        $debug=true;
+        }
+    
 
 	if ( isset($installedModules["DetectMovement"]) === true )
 		{

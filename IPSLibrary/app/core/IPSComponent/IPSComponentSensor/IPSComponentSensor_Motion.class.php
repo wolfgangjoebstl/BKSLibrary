@@ -636,7 +636,7 @@
                         $moid=$this->DetectHandler->getMirrorRegister($oid);
                         $status1=$status1 || GetValue($moid);
                         }
-                    echo "  Gruppe ".$group." hat neuen Status, Wert ohne Delay: ".(integer)$status."  mit Delay:  ".(integer)$status1."\n";
+                    echo "  doLogMotion, Gruppe ".$group." hat neuen Status, Wert ohne Delay: ".(integer)$status."  mit Delay:  ".(integer)$status1."\n";
                     $statusID=CreateVariable("Gesamtauswertung_".$group,0,IPS_GetParent($this->variableDelayLogID),1000, '~Motion', null,false);
                     $oldstatus1=GetValue($statusID);
                     if ($oldstatus1 != $status1) 
@@ -644,6 +644,8 @@
                         echo "Gesamtauswertung_".$group." ist auf OID : ".$statusID." Änderung Wert von $oldstatus1 auf $status1.\n";
                         SetValue($statusID,$status1);     // Vermeidung von Update oder Change Events
                         }
+                    else echo "Gesamtauswertung_".$group." ist auf OID : ".$statusID." Änderung Wert von $oldstatus1 auf $status1.\n";
+                    
                     $statusID=CreateVariable("Gesamtauswertung_".$group,0,IPS_GetParent($this->variableLogID),1000, '~Motion', null,false);
                     $oldstatus=GetValue($statusID);
                     if ($oldstatus != $status1) 
@@ -651,7 +653,8 @@
                         echo "Gesamtauswertung_".$group." ist auf OID : ".$statusID." Änderung Wert von $oldstatus auf $status.\n";
                         SetValue($statusID,$status);     // Vermeidung von Update oder Change Events
                         }
-                    
+                    else echo "Gesamtauswertung_".$group." ist auf OID : ".$statusID." Änderung Wert von $oldstatus auf $status.\n";
+
                     $ereignisID=CreateVariable("Gesamtauswertung_".$group."_Ereignisspeicher",3,IPS_GetParent($this->variableDelayLogID),0, '', null);
                     echo "  EreignisID       : ".$ereignisID." (".IPS_GetName($ereignisID).")\n";
                     echo "  Ereignis         : ".$Ereignis."\n";

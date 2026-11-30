@@ -973,7 +973,7 @@ class DeviceManagement
                     }
                 else 
                     {
-                    echo  "DeviceListe $HMI NICHT erzeugt\n";
+                    echo  "getHomematicAddressList,updateHmiReport DeviceListe $HMI NICHT erzeugt\n";
                     $deviceListId            = @IPS_GetObjectIDByName("Device Liste",$HMI);
                     if ($deviceListId) $HomeMaticEntries=json_decode(GetValue($deviceListId),true);
                     }
@@ -1076,7 +1076,7 @@ class DeviceManagement
                         }
                     }
                 }
-            else
+            //else              // die Ausgaben kann man ja immer machen ungeachtet wie alt sie sind, nur die Meldung ob ein Update notwendig ist wird unterdrückt
                 {
                 if ($supress==false) echo "    HMI_CreateReport für ".IPS_GetName($HMI)." wurde zuletzt am ".date("d.m.y H:i:s",$lastUpdate)." upgedatet.\n";
                 SetValue($this->HMI_ReportStatusID,"HMI_CreateReport wurde zuletzt am ".date("d.m.y H:i:s",$lastUpdate)." upgedatet.");

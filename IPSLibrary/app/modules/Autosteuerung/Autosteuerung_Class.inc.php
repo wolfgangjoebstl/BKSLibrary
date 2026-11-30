@@ -364,6 +364,12 @@ class AutosteuerungHandler
 
 			foreach ($configuration as $variableId=>$params) 
 				{
+                if (!is_array($params) || count($params) % 3 !== 0) {       // Check if the parameters are valid (should be a multiple of 3)
+                    throw new IPSMessageHandlerException(
+                        "Invalid event parameters for variable $variableId",
+                        E_USER_ERROR
+                    );
+                }                    
                 $configString .= PHP_EOL.chr(9).chr(9).chr(9).$variableId.' => array(';
                 for ($i=0; $i<count($params); $i=$i+3) 
                     {
@@ -538,6 +544,10 @@ abstract class AutosteuerungConfiguration
 
     protected $scriptID;        // ScriptID des Autosteuerung Handlers
     protected $debug;           // Debugging
+    protected $eventConfigurationAuto;  // Konfiguration der Events 
+    protected $identifier;     // Identifier der Konfiguration, zB eventConfiguration
+    protected $functionName;   // Functionname der Konfiguration, zB Autosteuerung_GetEventConfiguration
+    protected $filename;       // Filename der Konfiguration, zB Autosteuerung_Configuration.inc.php    
     
 		/**
 		 * @public
@@ -2511,11 +2521,19 @@ class AutosteuerungOperator
     
     /* AutosteuerungOperator::showConfigFunction
      * show configuration
-     * filterInput is required, either as array or as value
+     * filterInput is required, either as array or as value eg HeatControl
      *      array
      *          PROGRAMM =>
      *          OPTION   =>
+     * htmlOutput
+     *      array
+     *          HTML
+     *          OUTPUT
      *
+     * HeatControl filtert auf Ventilator,HeatControl,Heizung immer einer für Alle
+     *              den Befehl ausführen, mit simulate=true
+     * Status
+     * Measure
      *
      */
      public function showConfigFunction($filterInput,$htmlOutput=false,$debug=false)
@@ -2528,7 +2546,7 @@ class AutosteuerungOperator
             }
         else
             {
-            $filter=$filterInput;
+            $filter=$filterInput;               // HeatControl
             }
         if (is_array($htmlOutput) === false) 
             {
@@ -2628,7 +2646,7 @@ class AutosteuerungOperator
                         $auto->ControlSwitchLevel($command[$entry],$simulate);	
                         $result=$auto->ExecuteCommand($command[$entry],$simulate,false);          // für Ventilator2
                         //if ($simulate) echo $result["COMMENT"]."\n";
-                        echo "Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
+                        echo str_pad("",8)."Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
                         $html .= "<tr>"; 
                         $index=$entry-1; 
                         if ($first)
@@ -3156,20 +3174,23 @@ class Autosteuerung
 
     /* Autosteuerung::get_Autosteuerung_SetSwitches
      * einbetten der Konfiguration für das Webfront, welche Funktionen bekommen ein eigenes Tab 
-     *
+     * 
+     * This centralizes the default values, reduces repeated isset() checks, and gives all switch entries consistent keys. 
+     * array_replace() only sets a default when the value has not been configured.
      */
-    public function get_Autosteuerung_SetSwitches($module=false)
+    public function get_Autosteuerung_SetSwitches($module = false)
         {
-        $AutoSetSwitches=Autosteuerung_SetSwitches();
-        // check Switches Konfiguration, bearbeiten
-        foreach ($AutoSetSwitches as $nameAuto => $AutoSetSwitch)
-            {
-            if ( (isset($AutoSetSwitch["PROFIL"])) == false )  $AutoSetSwitches[$nameAuto]["PROFIL"]  ="Null";         // kein Profil, String ohne Formatierung
-            if ( (isset($AutoSetSwitch["NAME"])) == false )    $AutoSetSwitches[$nameAuto]["NAME"]    =$nameAuto;
-            if ( (isset($AutoSetSwitch["TABNAME"])) == false ) $AutoSetSwitches[$nameAuto]["TABNAME"] =$nameAuto;                        // brauch ich zum Check
-            }
-        if ( ($module) && (isset($AutoSetSwitches[$module])) ) return ($AutoSetSwitches[$module]);
-        return($AutoSetSwitches);
+        $autoSetSwitches=Autosteuerung_SetSwitches();
+        
+        foreach ($autoSetSwitches as $name => $configuration) {
+            $autoSetSwitches[$name] = array_replace([
+                'PROFIL'  => 'Null',
+                'NAME'    => $name,
+                'TABNAME' => $name,
+            ], $configuration);
+        }
+        if ( ($module !== false) && (isset($autoSetSwitches[$module])) ) return ($autoSetSwitches[$module]);
+        return($autoSetSwitches);
         }
 
 	/* Autosteuerung::getFunctions
@@ -11942,7 +11963,7 @@ function Ventilator2($params,$status,$variableID,$simulate=false,$wertOpt="")
         if ($debug) IPSLogger_Inf(__file__, 'Aufruf Routine Heatcontrol mit Befehlsgruppe : '.$params[0]." ".$params[1]." ".$params[2].' und Status '.$status.' der Variable '.$variableID.' alter Wert war : '.$oldValue);
         }
 	
-	$lightManager = new IPSLight_Manager();  /* verwendet um OID von IPS Light Variablen herauszubekommen */
+	//$lightManager = new IPSLight_Manager();  /* verwendet um OID von IPS Light Variablen herauszubekommen */
 	
 	$parges=$auto->ParseCommand($params,$status,$simulate);
 	$command=array(); $entry=1;	

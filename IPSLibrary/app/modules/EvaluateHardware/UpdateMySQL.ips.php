@@ -197,7 +197,7 @@ $startexec=microtime(true);     // Zeitmessung, um lange Routinen zu erkennen
                 }
             }
         echo "syncTableValues für das deviceList Array mit der MariaDB Database:\n";
-        $sql_deviceList->syncTableValues($deviceList,false);                                      // deviceList Table, true ist Debug
+        $sql_deviceList->syncTableValues($deviceList,true);                                      // deviceList Table, true ist Debug
 
         echo "\n";
         echo "syncTableProductType Spalte ProductType erweitern\n";

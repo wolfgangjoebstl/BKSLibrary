@@ -46,8 +46,8 @@ global $_IPS;
  *
  *************************************************************/
 
-    if ($_IPS['SENDER']=="Execute") $debug=true;
-    else $debug=false; 
+    $debug=false;
+    //if ($_IPS['SENDER']=="Execute") $debug=true;
 
 	$repository = 'https://raw.githubusercontent.com//wolfgangjoebstl/BKSLibrary/master/';
 	if (!isset($moduleManager)) 
@@ -70,8 +70,10 @@ global $_IPS;
 		}
     if (isset($installedModules["EvaluateHardware"]))
         {
-        if ($debug) echo "Module EvaluateHardware ist installiert.\n";             
-        IPSUtils_Include ('Hardware_Library.inc.php', 'IPSLibrary::app::modules::EvaluateHardware');    
+        if ($debug) echo "Module EvaluateHardware ist installiert.\n";    
+        IPSUtils_Include ('EvaluateHardware_Library.inc.php', 'IPSLibrary::app::modules::EvaluateHardware');                 
+        IPSUtils_Include ('Hardware_Library.inc.php', 'IPSLibrary::app::modules::EvaluateHardware');   
+        IPSUtils_Include ('EvaluateHardware_DeviceList.inc.php', 'IPSLibrary::config::modules::EvaluateHardware');         
         }
 
 	$CategoryIdData     = $moduleManager->GetModuleCategoryID('data');

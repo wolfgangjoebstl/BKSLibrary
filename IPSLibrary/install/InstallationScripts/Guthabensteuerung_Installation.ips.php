@@ -78,6 +78,8 @@
  *
  *******************************************************************/
 
+    global $_IPS;
+
     IPSUtils_Include ('AllgemeineDefinitionen.inc.php', 'IPSLibrary');
     IPSUtils_Include ("Guthabensteuerung_Library.class.php","IPSLibrary::app::modules::Guthabensteuerung");    
     IPSUtils_Include ('Guthabensteuerung_Include.inc.php', 'IPSLibrary::app::modules::Guthabensteuerung');
@@ -91,6 +93,7 @@
     $errorWarning=false;            // Zusammenfassung ob es etwas zum anschauen gibt oder nicht
 
     $DoInstall=true; 
+    $doproceed=4;                 // 0=keine Installation, 1=Install, 2=Install+Selenium, 3=Install+Selenium+Webfront, 4=Install+Selenium+Webfront+YahooFinance
     $DoWatchdogProcessActiveCheck = false;      // check ob Selenium läuft, dauert zu lange
     $copyToSharedDrive=false;                   // nicht zurückspeichern auf den Shared drive
     $DoDelete=false;                            // Alle Webfronts beginnend mit Money löschen
@@ -248,7 +251,8 @@
  *
  *
  *******************************************************************/
-
+if ($doproceed>1)
+    {   
     echo "\n";
     echo "Setup Selenium oder imacro Environment. Aktuell vergangene Zeit : ".(microtime(true)-$startexec)." Sekunden\n";
 
@@ -449,36 +453,39 @@
 
                 $execDir=$seleniumChromedriver->get_ExecDir();
                 if ($watchDog->isSeleniumServer($execDir)) echo "Selenium Server jar bereits vorhanden.\n";
-                
-                echo "Bestehende chromedriver Versionen aus dem shared drive ausgeben. Verzeichnis Synology/Shared Drive : ".$execDir."\n";
-                $dosOps->writeDirStat($execDir);                    // Ausgabe Directory ohne Debug bei writeDirToArray einzustellen
 
+                $extraDebug=false;
+                if ($extraDebug)
+                    {
+                    echo "Debugmodus extraDebug=true, Ausgabe Directory und Files.\n";
+                    echo "Aktuelles lokales Downloaddir: $dir\n";
+                    $dosOps->writeDirStat($dir);                    // Ausgabe Directory ohne Debug bei writeDirToArray einzustellen
+                    echo "Bestehende chromedriver Versionen aus dem shared drive ausgeben. Verzeichnis Synology/Shared Drive : ".$execDir."\n";
+                    $dosOps->writeDirStat($execDir);
+                    }
+    
                 //verfügbare chromedriver versionen herunterladen
                 $result = $seleniumChromedriver->getListDownloadableChromeDriverVersion();
-
-                echo "Aktuelles lokales Downloaddir: $dir\n";
-                $dosOps->writeDirStat($dir);
 
                 echo "Ergebnisse mit detaillierten Informationen über den Inhalt der Downloadpage abspeichern:\n";
                 //foreach ($result as $nr => $entry) echo str_pad($nr,5).str_pad($entry["version"],25)."\n";          // url zweiter Parameter
                 //print_r($result);
-                $extraDebug=false;
                 foreach ($result as $version => $entry)
                     {
-                    echo "   Check Version ".str_pad($version,5).str_pad($entry["version"],25)."  ";
+                    if ($extraDebug) echo "   Check Version ".str_pad($version,5).str_pad($entry["version"],25)."  ";
                     $files = $dosOps->writeDirToArray($dir);        // bessere Funktion
                     if ($extraDebug) $dosOps->writeDirStat($dir);                    // Ausgabe Directory ohne Debug bei writeDirToArray einzustellen
                     $filename="chromedriver-win64.zip";
                     $file = $dosOps->findfiles($files,$filename,($extraDebug>1));       //Debug
                     if ($file) 
                         {
-                        echo "    ---> delete file.\n";
+                        if ($extraDebug) echo "    ---> delete file.\n";
                         $dosOps->deleteFile($dir.$filename);
                         }
                     $file = $dosOps->findfiles($files,"chromedriver_$version.exe",($extraDebug>1));       //Debug
                     if ($file) 
                         {
-                        echo "    --> File $version vorhanden.\n";
+                        if ($extraDebug) echo "    --> File $version vorhanden.\n";
                         $html .= "Chromedriver File available : $version <br>";                  // das ist das Arbeitsverzeichnis, nicht das Sync drive 
                         }
                     else
@@ -625,6 +632,9 @@
  * Selenium Webdriver initilisieren
  *
  ******************************************************************/
+    }
+if ($doproceed>3)
+    {   
 
     if ($seleniumWeb)
         {
@@ -680,7 +690,6 @@
  * if doinstall, iMacro Telefonnummern abfragen 
  *
  ******************************************************************/
-
     if ($DoInstall)         // siehe weiter oben, lokaler Switch
         {
         /* die Simkartendaten in Archive und Guthaben speichern bzw aus dem Data dorthin verschieben */
@@ -1019,6 +1028,7 @@
                         "Selenium" => array(
                             "Auswertung" => array(),
                             "Nachrichten" => array(),
+                            "@CONFIG"   => ["WFCSplitpanel"],   
                             // kein Config wenn eh schon Auswertung und Nachrichten vorhanden
                                 ),
                         // kein Config damit ein Tabpane entsteht
@@ -1129,24 +1139,22 @@
             //$wfcHandling->write_WebfrontConfig($WFC10_ConfigId);                    // funktioniert, Ergebnis der Änderungen wird abgespeichert
             echo "Webfront Selenium successfull installed.\n";
             }
-
+            
+        /*************************Webfront API Money
+         * 
+         */
         $configWF=$guthabenHandler->getWebfrontsConfiguration("Api",false);            // true für Debug
         //print_R($configWF); 
         if ($configWF)
             {
             $webfront_links=array(
                             "Finance" => array(
-                                "Left" => array(),
-                                "Right" => array(),
-                                "CONFIG" => array(
-                                            "right" => "Right",
-                                            "left" => "Left",
-                                            "width" => 10,
-                                                ), 
+                                "Left"      => array(),
+                                "Right"     => array(),
+                                //"CONFIG"    => array(  "right" => "Right",  "left" => "Left",  "width" => 10,  ), 
+                                "@CONFIG"   => ["WFCSplitpanel"]
                                     ),
-                            "CONFIG" => array(
-
-                            ),                // sonst wird Finance ein Category Pane und kein wie gewollt Splitpane
+                            //"CONFIG" => array(   ),                // sonst wird Finance ein Category Pane und kein wie gewollt Splitpane
                     );
             if ($buttonIds)                 // es wurden Buttons für die Linke Seite erstellt
                 {
@@ -1222,7 +1230,7 @@
             echo "Webfront Api Money successfull installed.\n";
             }
         }
-
+    }
     echo "Installation Guthabensteuerung abgeschlossen. Aktuell vergangene Zeit : ".(microtime(true)-$startexec)." Sekunden\n";
     if ($errorWarning) echo "check log, maybe there is an error or warning in the log\n";
 

@@ -1462,7 +1462,21 @@ class sql_deviceList extends sqlOperate
                                         $entryRegister=array();
                                         $entryRegister["portID"]=$portId;
                                         $entryRegister["deviceID"]=$deviceID;
-                                        $entryRegister["Name"]=$entry["Instances"][$portId]["NAME"];
+                                        if (isset($entry["Instances"][$portId]["NAME"])===false) 
+                                            {
+                                            // mehr Channels als Instanzen, dann den Namen aus einer der vorhandenen Instanzen holen
+                                            if ($debug)
+                                                {
+                                                echo "Fehler, kein Name für $portId in Instances gefunden. Nichts speichern.\n";
+                                                print_r($entry);
+                                                }
+                                            foreach ($entry["Instances"] as $port => $inst) 
+                                                {
+                                                echo "   Port: $port  Name: ".$inst["NAME"]."\n";
+                                                }
+                                            $entryRegister["Name"]=$inst["NAME"].$portId;   // sicherstellen dass einzigartig, auch wenn es nicht korrekt ist
+                                            }
+                                        else $entryRegister["Name"]=$entry["Instances"][$portId]["NAME"];
                                         $entryRegister["TYPEREG"]=$register;
                                         if (isset($entry["Channels"][$portId][$register])) $entryRegister["Configuration"]=$entry["Channels"][$portId][$register];
                                         else 

@@ -20,6 +20,10 @@
     /*******************************************************
     * umgestellt auf IPS7, Verzeichnis webfront\user wird durch user ersetzt
     * OperationCenter um den ModulMagerIps7 und HighchartIps7 erweitert 
+    * folgende Dateien im verzeichnis user werden von hier aus verwendet
+    *   StartpageTopology.php, 
+    *   StartpageStatus.php, 
+    *   StartpageGraph.php         noch nicht
     *
     * Umstellung auf moderne Darstellung im Laufen
     *  22  Frame, Standarddarstellung
@@ -41,6 +45,8 @@
     * ---------------------
     * Das StartPage_Schreiben Script wird alle 8 Minuten vom Timer aufgerufen
     * Routine bearbeitet auch die Tastendrücke am Webfront
+    * aufgerufen wird mit eienem identifier StartPageWrite
+    *       Implementierung SetValue($variableIdHTML,$startpage->StartPageWrite(GetValue($StartPageTypeID),$showfile,$debug1));
     *
     * Bilder im Verzeichnis werden verkleinert um die Darstellung im Webfront zu beschleunigen
     *
@@ -98,6 +104,9 @@
     * das Bild hat einen fixen Bereich reserviert, 75%, die Tabelle 25%
     * Wettertabelle hat Vorrang, bleibt als Tabelle formatiert
     * 
+    * Regenkurve wird dargestellt, in writeStartpageScript
+    * in Tab Graph eine graphische Darstellung ausprobieren: showGraphWidget
+    *
     * aktuell ist die Wettertabelle nicht oben angeordnet, sondern unten
     *
     * weitere Informationen:
@@ -109,13 +118,17 @@
 	*
     **************************************/
 
+    global $_IPS;
+
     $debug=false;
+    $debug1=false;
     if ($_IPS['SENDER']=="Execute") 
         {
         echo "Script Execute, Darstellung automatisch mit Debug aktiviert.\n";
         $debug=true;
         }
 
+    //echo "Test for VS Code Only\n";
 
     /********************************************* CONFIG *******************************************************/
 
@@ -257,7 +270,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
     if ($maxcount>0)
         {
         $showfile=rand(1,$maxcount-1);
-        if ($debug) 
+        if ($debug1) 
             {
             echo "   StartpageTypeID ist 1. Parameter : Bilder zur Anzeige  $maxcount Datei Index dafür ausgesucht $showfile \n";
             echo "Bilder resample, Größe verkleinern, Bild zur Darstellung ausgesucht $showfile:\n";
@@ -269,7 +282,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
 
         if (file_exists($VerzeichnisBilder.$datei))
             {
-            if ($debug)
+            if ($debug1)
                 {
                 echo "   Datei ist ".$VerzeichnisBilder.$datei."\n";
                 $notouch=true;
@@ -290,19 +303,19 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
             {
             // Get new dimensions
             list($width, $height) = getimagesize($Verzeichnis.$datei);
-            if ($debug) echo "Resample Picture $datei (".$width." x ".$height.") from ".$Verzeichnis.$datei." to ".$VerzeichnisBilder.$datei.".\n";
+            if ($debug1) echo "Resample Picture $datei (".$width." x ".$height.") from ".$Verzeichnis.$datei." to ".$VerzeichnisBilder.$datei.".\n";
 
             $new_width=1920;
             $percent=$new_width/$width;
             $new_height = floor($height * $percent);
             if ($new_height > 1080) 
                 { 
-                if ($debug) echo "Status zu hoch : ".$new_width."  ".$new_height."   \n";
+                if ($debug1) echo "Status zu hoch : ".$new_width."  ".$new_height."   \n";
                 $new_height=1080;
                 $percent=$new_height/$height;
                 $new_width = floor($width * $percent);
                 }
-            if ($debug) echo "New Size : (".$new_width." x ".$new_height.").\n";
+            if ($debug1) echo "New Size : (".$new_width." x ".$new_height.").\n";
 
             // Resample
             $image_p = imagecreatetruecolor($new_width, $new_height);
@@ -319,10 +332,10 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
 
     /* wenn OpenWeather installiert ist dieses für die Startpage passend aggregieren, die Werte werden automatisch abgeholt */
 
-    if ($debug) echo "aggregate Openweather.\n";
+    if ($debug1) echo "aggregate Openweather.\n";
     $startpage->aggregateOpenWeather();						// die Zusammenfassung für die Wetter-Tabelle auf der Startpage machen
     $startpage->displayOpenWeather();                       // die Highcharts Darstellung huebsch machen,
-    if ($debug) echo "write Summary Openweather.\n";
+    if ($debug1) echo "write Summary Openweather.\n";
     $startpage->writeOpenweatherSummarytoFile();			// es gibt eine lange html Zusammenfassung, die man am besten in einen iFrame mit scroll Funktion packt		
 
     /**************************************** und jetzt die Startpage darstellen *********************************************************/
@@ -331,10 +344,10 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
 
     //SetValue($StartPageTypeID,22);                // disable comment to manual switch to responsive style
     $startPageType=GetValue($StartPageTypeID);
-    if ($debug) echo "Aufruf StartpageWrite in Startpage Class Library.Start Page Type ist $startPageType.\n";
+    if ($debug1) echo "Aufruf StartpageWrite in Startpage Class Library.Start Page Type ist $startPageType.\n";
     if ($startPageType<21)
         {
-        SetValue($variableIdHTML,$startpage->StartPageWrite(GetValue($StartPageTypeID),$showfile,$debug));
+        SetValue($variableIdHTML,$startpage->StartPageWrite(GetValue($StartPageTypeID),$showfile,$debug1));
         SetValue($mobileContentID,  $startpage->bottomTableLines());                                                        // Mobile Webfron Statuszeile/tabelle
         }
     else        // 21 free 22 Frame 23 Station
@@ -451,21 +464,29 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
 	//echo "\nKonfigurationseinstellungen:\n"; print_r($configuration);
 
 	$pname="StartpageControl";
-    echo "Variable SwitchScreen mit Profil \"$pname\" hat OID: $switchScreenID \n";
-    $profiles=$webOps->getActionProfileByName($pname,true);     // verkürzt als Array
-    //print_r($profiles);
-    if ($profiles)
+    if ($debug1)
         {
-        //foreach ($profiles as $index => $profil) echo "  ".$index."  ".$profil["Value"]."  ".$profil["Name"]."\n";
-        foreach ($profiles as $index => $profil) echo "  $index  $profil\n";
-        }
+        echo "Variable SwitchScreen mit Profil \"$pname\" hat OID: $switchScreenID \n";
+        $profiles=$webOps->getActionProfileByName($pname,true);     // verkürzt als Array
+        //print_r($profiles);
+        if ($profiles)
+            {
+            //foreach ($profiles as $index => $profil) echo "  ".$index."  ".$profil["Value"]."  ".$profil["Name"]."\n";
+            foreach ($profiles as $index => $profil) echo "  $index  $profil\n";
+            }
 
-	echo "Switch on Monitor, look for :".$configuration["Directories"]["Scripts"].'nircmd.exe'."\n"; 
-	IPS_ExecuteEX($configuration["Directories"]["Scripts"].'nircmd.exe', "sendkeypress F11", false, false, -1);	
+        echo "Switch on Monitor, look for :".$configuration["Directories"]["Scripts"].'nircmd.exe'."\n";
+        }
+	if (@file_exists($configuration["Directories"]["Scripts"].'nircmd.exe'))
+        {
+        echo "   Monitor einschalten, Fullscreen aus. Sendkeypress F11.\n";
+        controlMonitor("on",$configuration);
+        }
+    //IPS_ExecuteEX($configuration["Directories"]["Scripts"].'nircmd.exe', "sendkeypress F11", false, false, -1);	
 	
 	$Config=$startpage->configWeather();
 	$noweather=!$Config["Active"]; 
-    print_r($Config);
+    if ($debug1) print_r($Config);
 
     if (false) // Verzeichnisse auslesen für besseren Überblick
         {
@@ -476,7 +497,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
         $maxcount=count($files);
         $files1 = $dosOps->readDirToArray($Verzeichnis);                    // Input Directory
         $maxcount1=count($files1);
-        echo "Bildanzeige, es gibt insgesamt ".$maxcount."/".$maxcount1." Bilder (Ziel/Quelle) auf dem angegebenen Laufwerk.\n";
+        if ($debug1) echo "Bildanzeige, es gibt insgesamt ".$maxcount."/".$maxcount1." Bilder (Ziel/Quelle) auf dem angegebenen Laufwerk.\n";
 
         $fileName=array(); $fileName1=array();
         foreach ($files as $name)  
@@ -489,38 +510,47 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
             if (is_dir($Verzeichnis.$name)===false) $fileName1[$name] = filesize($Verzeichnis.$name);
             }
         $maxcount1=count($fileName1); 
-        echo "Bildanzeige, es gibt insgesamt ".$maxcount."/".$maxcount1." Bilder (Ziel/Quelle) auf dem angegebenen Laufwerk.\n";           
+        if ($debug1) echo "Bildanzeige, es gibt insgesamt ".$maxcount."/".$maxcount1." Bilder (Ziel/Quelle) auf dem angegebenen Laufwerk.\n";           
         
         if ($maxcount1>$maxcount)
             {
             foreach ($fileName as $name => $size) unset($fileName1[$name]);
-            echo "Files that have not been converted from $Verzeichnis to $VerzeichnisBilder.\n";
-            print_R($fileName1);
+            if ($debug1)
+                {
+                echo "Files that have not been converted from $Verzeichnis to $VerzeichnisBilder.\n";
+                print_R($fileName1);
+                }
             }
         }
 
     if (false)
         {
-        echo "Startpage wird mit folgenden Parametern aufgerufen : Modus:".GetValue($StartPageTypeID)." ShowFile:".($showfile?"true":"false").".\n";
-        echo "Darstellung Startpage, Darstellung der links zu Bildern ist nicht möglich.\n";
-        echo "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n";
-        echo $startpage->StartPageWrite(2,false,true);                      // true mit Debug
+        if ($debug1)
+            {
+            echo "Startpage wird mit folgenden Parametern aufgerufen : Modus:".GetValue($StartPageTypeID)." ShowFile:".($showfile?"true":"false").".\n";
+            echo "Darstellung Startpage, Darstellung der links zu Bildern ist nicht möglich.\n";
+            echo "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n";
+            echo $startpage->StartPageWrite(2,false,true);                      // true mit Debug
+            }
         }
 
-    echo "Erzeugung des Wetter Meteograms:\n";
-    $startpage->displayOpenWeather(true);           //true für Debug
+    if ($debug1)
+        {
+        echo "Erzeugung des Wetter Meteograms:\n";
+        $startpage->displayOpenWeather(true);           //true für Debug
 
-    echo "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n";
-    echo "Durchlauf Startpage Write mit Debug ein:\n";
-    $startpage->StartPageWrite(GetValue($StartPageTypeID),$showfile,true);      // true für Debug
+        echo "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n";
+        echo "Durchlauf Startpage Write mit Debug ein:\n";
+        $startpage->StartPageWrite(GetValue($StartPageTypeID),$showfile,true);      // true für Debug
 
-    echo "Vergleich der Fotos am Sharedrive mit den anderen Fotos:\n";
+        echo "Vergleich der Fotos am Sharedrive mit den anderen Fotos:\n";
+        }
 
     $picturedir = $startpage->picturedir;
     //print_R($configuration["Directories"]);
     $smallpicsdir = $picturedir."SmallPics/";
     $filesTable=array();
-    echo "Bilderverzeichnis Source $bilderverzeichnis Target $picturedir Small Pics $smallpicsdir\n";
+    if ($debug1) echo "Bilderverzeichnis Source $bilderverzeichnis Target $picturedir Small Pics $smallpicsdir\n";
     //$files=$dosOps->readdirToArray($bilderverzeichnis,["recursive"=>false,"detailed"=>true],false,true);
     $files = $dosOps->writeDirToArray($bilderverzeichnis);        // bessere Funktion
     $filesFiltered = $dosOps->findfiles($files,"*.jpg",false);       //Debug
@@ -532,7 +562,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
     //$dosOps->writeDirStat($bilderverzeichnis);
     //$files=$dosOps->readdirToArray($picturedir);
     //print_R($files);
-    echo "$bilderverzeichnis, insgesamt ".sizeof($files)." Dateien.\n";
+    if ($debug1) echo "$bilderverzeichnis, insgesamt ".sizeof($files)." Dateien.\n";
     //echo "\n";
     //$files=$dosOps->readdirToArray($picturedir);
     //$dosOps->writeDirStat($picturedir);
@@ -542,12 +572,12 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
         {
         $filesTable[$filename]["Target"]="ok";
         }
-    echo "$picturedir, insgesamt ".sizeof($files)." Dateien.\n";
+    if ($debug1) echo "$picturedir, insgesamt ".sizeof($files)." Dateien.\n";
     //echo "\n";
     //$files=$dosOps->readdirToArray($picturedir."SmallPics/");
     //$dosOps->writeDirStat($picturedir."SmallPics/");
     $files = $dosOps->writeDirToArray($smallpicsdir);
-    echo "Small Pics Dir $smallpicsdir, insgesamt ".sizeof($files)." Dateien.\n";
+    if ($debug1) echo "Small Pics Dir $smallpicsdir, insgesamt ".sizeof($files)." Dateien.\n";
     //print_R($files);
     $filesFiltered = $dosOps->findfiles($files,"*.jpg",true);       //Debug
     //print_R($filesFiltered);
@@ -555,7 +585,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
         {
         $filesTable[$filename]["SmallPics"]="ok";
         }    
-    echo "Ergebnistabelle der Auswertung:\n";
+    if ($debug1) echo "Ergebnistabelle der Auswertung:\n";
     //print_R($filesTable);
 
         $html = "<table>";
@@ -582,7 +612,7 @@ if (GetValue($StartPageTypeID)==1)      // nur die Fotos von gross auf klein kon
             $html .= "</tr>";
             }
         $html .= "<table>";
-        echo $html;
+        if ($debug1) echo $html;
   
     }
 

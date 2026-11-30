@@ -7175,7 +7175,7 @@ class statusDisplay
 	 *
 	 */
 
-	public function __construct()
+	public function __construct($debug=false)
 		{
 		IPSUtils_Include ("OperationCenter_Configuration.inc.php","IPSLibrary::config::modules::OperationCenter");
 
@@ -7209,7 +7209,7 @@ class statusDisplay
 
         //$moduleManagerAS = new IPSModuleManager('Autosteuerung',$repository);
         //print_r($this->installedModules);
-        if (isset($this->installedModules["Autosteuerung"])) echo "Module Autosteuerung installiert.\n";
+        if (($debug) && (isset($this->installedModules["Autosteuerung"]))) echo "Module Autosteuerung installiert.\n";
         $this->auto=new Autosteuerung();
 
 		$this->log_OperationCenter=new Logging($this->systemDir."Log_OperationCenter.csv",$input,"",true);            // mit File, Objekt und html Logging, kein prefix

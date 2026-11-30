@@ -58,7 +58,11 @@
      *
      * --------------------------------
      * Hauptroutine ist StartPageWrite mit den 4 unterschiedlichen Darstellungen
-     * aufgerufen werden dazu analog die folgenden Funktionen:   showHierarchy, [showPictureWidget,showTopology], [showDisplayStation, bottomTableLines], [showPictureWidget,showWeatherTemperatureWidget,bottomTableLines]     
+     * aufgerufen werden dazu analog die folgenden Funktionen:   
+     *      Hierarchy       showHierarchy, 
+     *      Topology        [showPictureWidget,showTopology], 
+     *      Station         [showDisplayStation, bottomTableLines], 
+     *      Picture         [showPictureWidget,showWeatherTemperatureWidget,bottomTableLines]     
      *
      * _construct
      * getWorkDirectory
@@ -133,7 +137,7 @@
 		protected $aussentemperatur, $innentemperatur;
         protected $sumrain, $actualrain;
 		
-        public $newstyle;                               // wenn true, IPS 7 oder größer, kein Webfront Verzeichnis, alles im User anlegen
+        public $newStyle;                               // wenn true, IPS 7 oder größer, kein Webfront Verzeichnis, alles im User anlegen
 		public $picturedir, $imagedir, $icondir;			// hier sind alle Bilder für die Startpage abgelegt
         public $workdir;            // Arbeitsverzeichnis, zB VLC Start Scripts
 
@@ -309,7 +313,9 @@
 
             if (($config !== false) && (is_array($config))) $configInput=$config;       // Config Overwrite, Testfunktion für externe Werte
 
-            $config=array();
+            $config=array(); 
+            $configWidget=array();
+
             if ($debug) 
                 {
                 echo "setStartpageConfiguration aufgerufen. Eingelesene Konfiguration:";
@@ -519,7 +525,11 @@
          *       PageType    4 Hierarchie, 3 Topologie, 2 Station, 1 Picture
          *       Showfile
          *
-         * aufgerufen werden dazu analog die folgenden Funktionen:   showHierarchy, [showPictureWidget,showTopology], [showDisplayStation, bottomTableLines], [showPictureWidget,showWeatherTemperatureWidget,bottomTableLines]
+         * aufgerufen werden dazu analog die folgenden Funktionen:   
+         *      4 showHierarchy, 
+         *      3 [showPictureWidget,showTopology], 
+         *      2 [showDisplayStation, bottomTableLines],
+         *      1 [showPictureWidget,showWeatherTemperatureWidget,bottomTableLines]
          *
          * Bei PageType Picture erfolgt eine zweispaltige Tabelle, mit links einem Bild aus der Library, es gibt auch eine Bottomline
          *    Aufruf der folgenden Module:   showPictureWidget($showfile), showWeatherTemperatureWidget(), showWeatherTable(), bottomTableLines() 
@@ -724,6 +734,7 @@
                     if ($style=="full")
                         {
                         $wert .= '<div id=“resp-table” style="width: 100%; display: table;">';            // display type Table
+                        //$wert .= '<p1>hallo style full<p1<';
                         $wert .=            $this->showGraphWidget($style, $debug);
                         $wert .= '</div>';
                         }
@@ -922,7 +933,7 @@
 
 		function showAstronomyWidget($displayType=false,$config=false,$debug=false)
 			{
-            $wert="";
+            $wert=""; $config=array();
             $config["Responsive"]=true;             // oder copy to responsive widgets
             $modulname="Astronomy";
             if ($debug) 
@@ -1714,6 +1725,7 @@
     
         /* showGraphWidget
          *
+         * wird von Startpagewrite aufgherufen
          * neuer Versuch der Darstellung in der html box mit SVG Objekten
          * diese sollen interactive sein, Achtung das Naming der id muss unique sein, sonst werden andere Routinen aufgerufen
          *
@@ -2207,7 +2219,7 @@
                 if ($debug)
                     {
                     for ($a=0;$a<$level;$a++) echo " ";
-                    echo '  $entry "ende"'.IPS_GetName($entry)."\n";  
+                    //echo '  $entry "ende"'.IPS_GetName($entry)."\n";  
                     }
                 }
             }
@@ -2483,7 +2495,7 @@
                             {
                             if ($debug) echo "Modul Gartensteuerung verfügbar. Routinen aus der Library verwenden.\n";
                             IPSUtils_Include ('Gartensteuerung_Library.class.ips.php', 'IPSLibrary::app::modules::Gartensteuerung');                
-                            $gartensteuerung = new Gartensteuerung(0,0,$debug);   // default, default, debug=false
+                            $gartensteuerung = new GartensteuerungStatistics($debug);   // default, default, debug=false
                             /* listRainEvents liefert die regenereignisse als Array , writeRainEventsHtml schreibt diese als table */
                             $wert .= '<tr><td>'.$rainConf["Name"].'</td></tr>'; 
                             $wert .= '<tr><td>';                
@@ -2579,8 +2591,11 @@
 
             //$heatingConf=array();       // Test
             if ($debug) echo "getConfigHeatingWidget Configuration analysieren: ".json_encode($heatingConf)."\n";
+            $config=array();
             configfileParser($heatingConf, $config, ["Config","Configuration","config","CONFIGURATION"],"Config",["Values" => array()]);         //wenn config fehlt nur Values
-            $heatingConf=$config["Config"]; $config=array();
+            $heatingConf=$config["Config"]; 
+            
+            $config=array();
             configfileParser($heatingConf, $config, ["Values","VALUES"],"Values",array());
             configfileParser($heatingConf, $config, ["Auto","AUTO"],"Auto",null);
             if ($config["Auto"] != null) 
@@ -2633,8 +2648,12 @@
             else $rainConf = $groupsInput;                
 
             if ($debug) echo "getConfigRainmeterWidget Configuration analysieren: ".json_encode($rainConf)."\n";
+
+            $config=array();
             configfileParser($rainConf, $config, ["Config","Configuration","config","CONFIGURATION"],"Config",null);         //wenn config fehlt nur Values
-            $rainConf=$config["Config"]; $config=array();
+            $rainConf=$config["Config"]; 
+            
+            $config=array();
             configfileParser($rainConf, $config, ["OID","Oid","oid"],"OID",false);                 //configfile als tableEntry vereinheitlichen, überprüfen, Wert für OID muss vorhanden sein und das Objekt erreichbar
             if ($config["OID"]!==false) $rainconf["Regen"]=$rainConf;
             $config=array();
@@ -2727,7 +2746,9 @@
                 $wert .= '<table>';
                 $DetectTemperatureHandler = new DetectTemperatureHandler();
                 if ($config===false) $groups = $this->getConfigTempGroupWidget();
-                else $groups=$this->getConfigTempGroupWidget($config["Config"]);
+                elseif (is_array($config)) $groups=$this->getConfigTempGroupWidget($config["Config"]);
+                else $groups=$this->getConfigTempGroupWidget($config);
+
                 if ($debug) 
                     {
                     echo "showTempGroupWidget, DetectTemperatureHandler exists. Konfig is for Group: ".json_encode($groups)."\n";
@@ -2868,7 +2889,8 @@
             $wert = "";
             $wert .= "<table><tr>";
             if ($configInput===false) $specialRegsConf = $this->getConfigSpecialRegsWidget(false,$debug);
-            else $specialRegsConf=$this->getConfigSpecialRegsWidget($configInput["Config"],$debug);
+            elseif (is_array($configInput)) $specialRegsConf=$this->getConfigSpecialRegsWidget($configInput["Config"],$debug);
+            else $specialRegsConf=$this->getConfigSpecialRegsWidget($configInput,$debug);                               // Config wird im getConfig behandelt, aber dann nicht zurückgegeben
 
             if ($debug) { echo "Special Regs Aufruf mit:\n"; print_R($specialRegsConf); }
             if ($this->scriptHighchartsID)      // ohne Script gehts nicht */
@@ -3042,7 +3064,7 @@
 
 
 
-        /********************
+        /* StartpageHandler::showTemperatureTable
          *
          * Zelle Tabelleneintrag für die Tabelle für Innen und Aussentemperatur
          * zeigt die beiden schönen Icons für Innen und Aussenthermometer an
@@ -3050,14 +3072,22 @@
          * ausgelegt als Aufruf als Widget
          *
          * es gibt auch eine Konfiguration, getTempTableConf zum Vorverarbeiten verwendet
+         * mögliche Konfigurationen:
+         *    - Aussen: Array mit den Einträgen für die Aussentemperatur
+         *    - Innen: Array mit den Einträgen für die Innentemperatur  
+         *    - Size: LARGE, MED, SMALL, default LARGE   
+         *    - Unit: °C, °F, K, default °C
+         * Der Wert kommt entweder von einer Funktion, oder von einer OID, oder von einem Array mit dem Wert samt Einheit (nur bei Aussentemperatur)
+         *  
          * Aufruf von StartpageWrite als Grossbild übergibt keine Konfiguration
          *
-         **************************************/
-
+         */
 		function showTemperatureTable($colspan="",$config=false,$debug=false)
-            {
+            { 
+            // die Konfiguration kann als Array übergeben werden, oder es wird die Defaultkonfiguration aus der Startpage Konfiguration verwendet
             if ($config===false) $tempTableConf = $this->getTempTableConf(false,$debug);
-            else $tempTableConf=$this->getTempTableConf($config["Config"],$debug);
+            elseif (is_array($config)) $tempTableConf=$this->getTempTableConf($config["Config"],$debug);
+            else $tempTableConf=$this->getTempTableConf($config,$debug);
 
             if ($debug) 
                 {
@@ -3066,9 +3096,11 @@
                 }
 
             $wert="";
-            $wert.='<tr><td '.$colspan.'bgcolor="#c1c1c1"> <img src="/user/Startpage/user/icons/Start/Aussenthermometer.jpg" alt="Aussentemperatur"></td>';
-            $wert.='<td bgcolor="#ffffff"><img src="/user/Startpage/user/icons/Start/FHZ.png" alt="Innentemperatur"></td></tr>';
-
+            /*
+             * Alte Darstellung mit Bild- und Werte-Zeilen getrennt:
+             * $wert.='<tr><td '.$colspan.'bgcolor="#c1c1c1"> <img src="/user/Startpage/user/icons/Start/Aussenthermometer.jpg" alt="Aussentemperatur"></td>';
+             * $wert.='<td bgcolor="#ffffff"><img src="/user/Startpage/user/icons/Start/FHZ.png" alt="Innentemperatur"></td></tr>';
+             */
             if ( ($tempTableConf===null) || (count($tempTableConf)==0) )            // schon wieder Defaultwerte
                 {
                 if ($debug) echo "Keine Konfiguration angegeben. So wie früher die beiden functions innentemperatur() und aussentemperatur() einlesen.\n";    
@@ -3077,12 +3109,19 @@
                 if (function_exists($innen)) $this->innentemperatur=$innen();				
                 $aussen="aussentemperatur";
                 if (function_exists($aussen)) $this->aussentemperatur=$aussen();
-                $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><aussen>'.number_format($this->aussentemperatur, 1, ",", "" ).'°C</aussen></td><td align="center"> <innen>'.number_format($this->innentemperatur, 1, ",", "" ).'°C</innen> </td></tr>';
+                /*
+                 * Alte Darstellung, Werte ohne Bild:
+                 * $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><aussen>'.number_format($this->aussentemperatur, 1, ",", "" ).'°C</aussen></td><td align="center"> <innen>'.number_format($this->innentemperatur, 1, ",", "" ).'°C</innen> </td></tr>';
+                 */
+                $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><span style="display:inline-flex;align-items:center"><img style="height:6em;width:auto;vertical-align:middle;margin-right:-0.5em" src="/user/Startpage/user/icons/Start/Aussenthermometer.jpg" alt="Aussentemperatur"> <aussen>'.number_format($this->aussentemperatur, 1, ",", "" ).'°C</aussen></span></td>';
+                $wert.='<td align="center" bgcolor="#ffffff"><span style="display:inline-flex;align-items:center"><img style="height:6em;width:auto;vertical-align:middle;margin-right:-0.5em" src="/user/Startpage/user/icons/Start/FHZ.png" alt="Innentemperatur"> <innen>'.number_format($this->innentemperatur, 1, ",", "" ).'°C</innen></span></td></tr>';
                 if ($debug) echo "Aussen ".number_format($this->aussentemperatur, 1, ",", "" )."°C Innen ".number_format($this->innentemperatur,1, ",", "" )."°C \n";
                 }
             else                        // entsprechend der Konfiguration
                 {    
                 //print_R($tempTableConf);
+                $aussenWerte="";
+                $innenWerte="";
                 foreach ($tempTableConf as $entry) 
                     {
                     //if ($debug) print_r($entry);
@@ -3099,13 +3138,24 @@
                     if ($size == "LARGE") { $aussen="aussen"; $innen="innen"; }
                     elseif ($size == "MED")  { $aussen="aussenMed"; $innen="innenMed"; }
                     else { $aussen="aussenSmall"; $innen="innenSmall"; }
-                    $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><'.$aussen.'>'.$aussenWert.$unitAussen.'</'.$aussen.'></td><td align="center"> <'.$innen.'>'.$innenWert.$unitInnen.'</'.$innen.'> </td></tr>';
+                    /*
+                     * Alte Darstellung, Werte ohne Bild:
+                     * $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><'.$aussen.'>'.$aussenWert.$unitAussen.'</'.$aussen.'></td><td align="center"> <'.$innen.'>'.$innenWert.$unitInnen.'</'.$innen.'> </td></tr>';
+                     */
+                    $aussenWerte.='<div><'.$aussen.'>'.$aussenWert.$unitAussen.'</'.$aussen.'></div>';
+                    $innenWerte.='<div><'.$innen.'>'.$innenWert.$unitInnen.'</'.$innen.'></div>';
                     }
+                $wert.='<tr><td '.$colspan.' bgcolor="#c1c1c1"><table style="margin:0;border-collapse:collapse"><tr><td style="padding:0;border:0"><img style="height:6em;width:auto;vertical-align:middle;margin-right:-0.5em" src="/user/Startpage/user/icons/Start/Aussenthermometer.jpg" alt="Aussentemperatur"></td><td style="padding:0;border:0">'.$aussenWerte.'</td></tr></table></td>';
+                $wert.='<td align="center" bgcolor="#ffffff"><table style="margin:0 auto;border-collapse:collapse"><tr><td style="padding:0;border:0"><img style="height:6em;width:auto;vertical-align:middle;margin-right:-0.5em" src="/user/Startpage/user/icons/Start/FHZ.png" alt="Innentemperatur"></td><td style="padding:0;border:0">'.$innenWerte.'</td></tr></table></td></tr>';
                 }
             return ($wert);
             }
 
-        /* read configuration for showTemperatureTable und showTemperatureTableValues wenn responsive
+        /* StartpageHandler::getTempTableConf
+         * read configuration for showTemperatureTable 
+         *     and showTemperatureTableValues wenn responsive
+         * 
+         * shall work with subarry Configuration or with input array
          * adapt configuration für interne Verarbeitung:
          *      IndexNum    Konfiguration von Key ist Name auf laufende Nummer ändern, wichtig für korrekte Reihenfolge
          *      Name        Key
@@ -3135,12 +3185,17 @@
             else $tempConf = $groupsInput;                
 
             if ($debug) echo "getTempTableConf Configuration analysieren: ".json_encode($tempConf)."\n";
-            $config=array();
+            $config=array();        // sauberes Array für die Konfiguration, wird mit IndexNum gefüllt
             $indexNum = 0;
 
             if ($groupsInput===null) return ($config);
 
-            foreach ($tempConf as $index => $regsConf)
+            if (isset($tempConf["Configuration"]))
+                { 
+                $tempConf1=$tempConf["Configuration"];        // Untergruppe Configuration, dann diese übernehmen     
+                }
+            else $tempConf1=$tempConf;          // keine Untergruppe Configuration, dann direkt die Konfiguration übernehmen 
+            foreach ($tempConf1 as $index => $regsConf)
                 {
                 $config[$indexNum]["name"] = $index;
                 configfileParser($tempConf[$index], $config[$indexNum], ["Innen"],"Innen",null);
@@ -3152,6 +3207,8 @@
                 $indexNum++; 
                 }
             if ($debug) print_r($config);
+            $result=array();
+            //$result["Configuration"] = $config; return ($result);
             return ($config);
             }
 
@@ -3215,7 +3272,7 @@
             if ($debug) echo "      evaluateEntry aufgerufen für ".json_encode($tableEntry).".\n";
             /* check ob eine oder mehrere OIDs angegeben wurden */
             $typeOfObject="STANDARD";
-            $wert="";
+            $wert=""; $oid=false;
             $config=array();        // immer neu anfangen
             configfileParser($tableEntry, $config, ["OID","Oid"],"OID",false);                 //configfile als tableEntry vereinheitlichen, überprüfen, Wert für OID muss vorhanden sein und das Objekt erreichbar
             if (isset($config["OID"])) $oid=$config["OID"];
@@ -3438,14 +3495,13 @@
             return $config;
             }
 
-        /********************
+        /* StartpageHandler::showWeatherTemperatureWidget
          *
          * Zelle Tabelleneintrag für die Wettertabelle als Widget gemeinsam mit Innen/Aussentemperarur und einer ZusatzZeile
          * wenn parameter false liefert eine Table cell mit einem eingebetteten table mit id nested
          * bei true nur den table
          *
-         **************************************/
-
+         */
 		function showWeatherTemperatureWidget($config=false,$debug=false)
 			{
             if ($debug) echo "showWeatherTemperatureWidget aufgerufen. Zeigt Bilder, Temperatur, Add lines und Wettertabelle:\n";
@@ -3647,14 +3703,17 @@
 	        $wert.='.container:hover .middle { opacity: 1; }';
 	        $wert.='.StartPageText { background-color: #4CAF50; color: white; font-size: 16px; padding: 16px 32px; }';          // was former .text only, this is used in standard formatting !!!
             $wert.='.StartPageInfoLine { display: inline-block; padding: 3px 1rem; }';
-            if ($input===false) $wert.=$this->result;
+            if ($input===false) 
+                {
+                // $wert.=$this->result;
+                }
             else $wert.=$input;
 	        $wert.='</style>';
 	        return($wert);
 	        }
 
         /* StartpageHandler::writeStartpageScript
-         *
+         * Teil des Aufruf in StartpageWrite, schreibt den html Teil mit dem Script
          * Die Tabelle benötigt einen gemeinsamen Script Bereich, diesen hier zusammenfassen
          *
          **************************************/
@@ -3887,9 +3946,9 @@
 		 *
 		 */
 	
-		function findeVarSerie($find="Beginn",$OWD)
+		function findeVarSerie($find,$OWD)
 			{
-			$gefunden=false;
+			$gefunden=array();
 			//echo "Instanz : ".$OWD."   ".IPS_GetName($OWD)."\n";
 			$childrens=IPS_GetChildrenIDs($OWD);
 			foreach($childrens as $children)
@@ -3908,7 +3967,8 @@
 						}
 					}
 				}
-			return($gefunden);
+            if (sizeof($gefunden)>0) return($gefunden);
+            else return(false);
 			}
 	
 		/* 
@@ -4793,7 +4853,7 @@
                 if ($init) { $wert .= '<'.$addText.'>'.$tableEntry["Name"].'   ';$init=false; }
                 else $wert .= '<'.$addText.'>|';                    
                 //$wert .= '<addText>'.$tableEntry["Name"].'   ';
-                $wert .= $this->formatEntry($value, "").'</'.$addtextE.'>';
+                $wert .= $this->formatEntry($value, "").'</'.$addTextE.'>';
                 }
             return (true);
             }
