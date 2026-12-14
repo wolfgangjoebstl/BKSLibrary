@@ -33,6 +33,8 @@
 
     Include(IPS_GetKernelDir()."scripts\IPSLibrary\AllgemeineDefinitionen.inc.php");
 
+	IPSUtils_Include ("ArchiveData_Library.class.php","IPSLibrary::app::modules::OperationCenter");
+    
     IPSUtils_Include ('Report_Configuration.inc.php', 'IPSLibrary::config::modules::Report');
     IPSUtils_Include ("Report_Constants.inc.php",     	"IPSLibrary::app::modules::Report");
 	IPSUtils_Include ('Report_class.php', 					'IPSLibrary::app::modules::Report');

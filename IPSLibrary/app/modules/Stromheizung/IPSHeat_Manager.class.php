@@ -1856,6 +1856,9 @@
          * es wird der zweite Eintrag, die OID, verglichen.
          * zusätzlich wird geprüft ob statt der Synchronisierung (also Übernahme des Status aller Mitglieder einer Gruppe in den Gruppenstatus)
          * das Setzen des Wertes für alle Mitglieder der Gruppe erforderlich ist : [IPSHEAT_ACTIVATABLE] der Geräte Config ist true
+         * 
+         * aktuell problematisch da alle 6 Stunden eine aktualisierung aus dem Gerät erfolgt, die dann alle Thermostate auf den selben Wert setzt, 
+         * auch wenn sie in der Zwischenzeit manuell verändert wurden
          *
          * der Temperatur Sollwert von einem Homematic Thermostat oder eines anderen Geraetes wird, wenn er sich geändert hat, in die Spiegelvariable von IPSHeat übernommen
          */

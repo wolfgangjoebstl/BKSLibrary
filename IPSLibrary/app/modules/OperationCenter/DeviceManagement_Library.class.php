@@ -191,7 +191,8 @@ class DeviceManagement
             //$result=$componentHandling->getComponent(deviceList(),["TYPECHAN" => "TYPE_METER_TEMPERATURE","REGISTER" => "HUMIDITY"],"Install");
             if (function_exists("deviceList")) $result=$componentHandling->getComponent(deviceList(),["TYPECHAN" => "TYPE_METER_TEMPERATURE","REGISTER" => "TEMPERATURE"],"Install");                        // bei Devicelist brauche ich TYPECHAN und REGISTER, ohne Install werden nur die OIDs ausgegeben
             else $result = array();
-            $count=(sizeof($result));				
+            $count=(sizeof($result));
+            $resulttext.="Alle Temperaturwerte ausgeben ($count):\n";               				
             if ($debug>1)
                 {
                 echo "   Insgesamt $count Register für die Temperature Component Installation gefunden.\n";

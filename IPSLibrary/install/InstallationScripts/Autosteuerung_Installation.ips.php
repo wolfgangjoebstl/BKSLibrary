@@ -344,9 +344,7 @@
 
     // eine eigene AutoSetSwitches Configuration erstellen
     $setSwitches = new AutosteuerungConfigurationSetSwitches();
-    $configuration=$auto->get_Autosteuerung_SetSwitches();
-    $setSwitches->StoreConfiguration($configuration);               // comment is extra
-    $setSwitches->ChangeComment("look here");
+    $configurationSetSwitches=$auto->get_Autosteuerung_SetSwitches();
 
     $register=new AutosteuerungHandler($scriptIdAutosteuerung);
 	$setup = $register->get_Configuration();
@@ -514,6 +512,8 @@
             SetValue($AutosteuerungID,"");
             }
         else $AutosteuerungID = CreateVariableByName($categoryId_Autosteuerung, $AutoSetSwitch["NAME"], 1, $AutoSetSwitch["PROFIL"], false, 900, $scriptIdWebfrontControl );  // 0 Boolean 1 Integer 2 Float 3 String 
+        $configurationSetSwitches[$nameAuto]["Auswertung"]=$AutosteuerungID;
+
         echo "-------------------------------------------------------\n";
         echo "Bearbeite Autosetswitch : \"".$AutoSetSwitch["NAME"]."\"  \n";
         $name=$AutoSetSwitch["NAME"]; $tabname=$AutoSetSwitch["TABNAME"]; $owntab="Autosteuerung";
@@ -593,6 +593,7 @@
                 if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste, mit wichtigsten Bewegungsmeldungen */
                     {  				
 			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputHtml;											/* Darstellung rechts im Webfront, immer eine Nachrichtenliste, welche muss man hier entscheiden */				
+                    $configurationSetSwitches[$nameAuto]["Nachrichten"]=$inputHtml;
                     }            
                 break;    
 			case "ANWESENHEITSERKENNUNG":
@@ -635,7 +636,9 @@
 
                 if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste */
                     {
-    				$webfront_links[$AutosteuerungID]["OID_R"]=$inputAnwe;				
+    				$webfront_links[$AutosteuerungID]["OID_R"]=$inputAnwe;
+                    $configurationSetSwitches[$nameAuto]["Nachrichten"]=$inputAnwe;
+				
                     /* mehr Informationen anzeigen, wenn wir einen eigenen Tab haben. */
                     }
 				break;
@@ -690,7 +693,9 @@
                     {
                     /* mehr Informationen anzeigen, wenn wir einen eigenen Tab haben. */
                     echo "Eigener Tab für die Alarmanlage mit Name Sicherheit:\n";
-    				$webfront_links[$AutosteuerungID]["OID_R"]=$inputSicherheit;	
+    				$webfront_links[$AutosteuerungID]["OID_R"]=$inputSicherheit;
+                    $configurationSetSwitches[$nameAuto]["Nachrichten"]=$inputSicherheit;
+
                     //print_r($webfront_links[$AutosteuerungID]);			
                     CreateLinkByDestination("Anwesenheit", $StatusAnwesenheitID,    $AutosteuerungID, 100);
                     CreateLinkByDestination("Alarmierung", $StatusAlarmID,    $AutosteuerungID, 110);
@@ -851,7 +856,7 @@
                 if (isset($appcount[$appname])===false) $appcount[$appname]=1;
                 else $appcount[$appname]++;
                 $count=$appcount[$appname];
-                if ($count>1)                       // Mehrfachnennungen von TABNAME sind möglich, Index und Name können unzterschiedlich sein
+                if ($count>1)                       // Mehrfachnennungen von TABNAME sind möglich, Index und Name können unterschiedlich sein
                     {
                     // AutosteuerungMeasure
                     $categoryId_NachrichtenMeasurement    = CreateCategory('Nachrichtenverlauf-Measurement'.$count,   $CategoryIdData, 20);
@@ -892,6 +897,8 @@
                     {  				
 			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputMeasurement;											/* Darstellung rechts im Webfront, immer eine Nachrichtenliste */				
                     $nachrichtenID = $webfront_links[$AutosteuerungID]["OID_R"];
+                    $configurationSetSwitches[$nameAuto]["Nachrichten"]=$inputMeasurement;
+
                     if (isset($AutoSetSwitch["FUNCTION"]))                  // bessere Darstellung mit Subtabs
                         {
                         $tabs[$tab]["Nachrichten"][$nachrichtenID]=array();
@@ -1016,17 +1023,39 @@
 				$PushSoundID=CreateVariable("PushSound",0, $AutosteuerungID,0,"AusEin-Boolean",$scriptIdWebfrontControl,null,"");
 				break;
 			case "CONTROL":
-                $webfront_links[$AutosteuerungID]=array_merge($webfront_links[$AutosteuerungID],defineWebfrontLink($AutoSetSwitch,'Control'));             
+                $webfront_links[$AutosteuerungID]=array_merge($webfront_links[$AutosteuerungID],defineWebfrontLink($AutoSetSwitch,'Control')); 
+
+                // tab processing
+                $tab = $webfront_links[$AutosteuerungID]["TAB"];
+                $auswertungID  = $webfront_links[$AutosteuerungID]["OID_L"];                
+                $tabs[$tab]=array();
+                $orderControl=10;
+                /* entweder die ganze Variable
+                $tabs[$tab]["Auswertung"][$auswertungID]=array();
+                $tabs[$tab]["Auswertung"][$auswertungID]["NAME"]=$AutoSetSwitch["NAME"];
+                $tabs[$tab]["Auswertung"][$auswertungID]["ORDER"]=$orderControl; */
+
+                //configID
+                $configInfoID = CreateVariable("configInfoId",3, $AutosteuerungID,110,"~HTMLBox");
+                $tabs[$tab]["Auswertung"][$configInfoID]=array();
+                $tabs[$tab]["Auswertung"][$configInfoID]["NAME"]=IPS_GetName($configInfoID);
+                $tabs[$tab]["Auswertung"][$configInfoID]["ORDER"]=$orderControl;
+
                 if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste */
                     {  				
-			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputControl;											/* Darstellung rechts im Webfront */				
+			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputControl;											// Darstellung rechts im Webfront, Nachrichten Regleraktionen 
+                    // tab processing
+                    $nachrichtenID = $inputControl;										// Darstellung rechts im Webfront : ReglerAktionen-Stromheizung.ReglerAktionen
+                    $tabs[$tab]["Nachrichten"][$nachrichtenID]=array();
+                    $tabs[$tab]["Nachrichten"][$nachrichtenID]["NAME"]=$AutoSetSwitch["NAME"];
+                    $tabs[$tab]["Nachrichten"][$nachrichtenID]["ORDER"]=100;   
                     }
 				break;
 			case "SWITCHLOGGING":
                 $webfront_links[$AutosteuerungID]=array_merge($webfront_links[$AutosteuerungID],defineWebfrontLink($AutoSetSwitch,'SwitchLogging'));             
                 if (isset ($webfront_links[$AutosteuerungID]["TABNAME"]) )      /* eigener Tab, eigene Nachrichtenleiste */
                     {  				
-			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputSwitch;											/* Darstellung rechts im Webfront */				
+			    	$webfront_links[$AutosteuerungID]["OID_R"]=$inputSwitch;											// Darstellung rechts im Webfront 				
                     }
 				break;
 			case "TRACKING":
@@ -1060,6 +1089,8 @@
 			case "DENON":
                 $webFrontConfiguration = Autosteuerung_GetWebFrontConfiguration()["Administrator"];
                 $webfront_links[$AutosteuerungID]=array_merge($webfront_links[$AutosteuerungID],defineWebfrontLink($AutoSetSwitch,'Denon'));  
+
+                // tab processing
                 $tab = $webfront_links[$AutosteuerungID]["TAB"];
                 $auswertungID  = $webfront_links[$AutosteuerungID]["OID_L"];
                 $tabs[$tab]=array();
@@ -1128,6 +1159,10 @@
 		}
 	echo "-------------------------------------------------------\n";		
 	//print_r($AutoSetSwitches);
+
+    $setSwitches->StoreConfiguration($configurationSetSwitches);               // comment is extra
+    $setSwitches->ChangeComment("look here");
+
 
 	/*
    $AutosteuerungID = CreateVariable("Ventilatorsteuerung", 1, $categoryId_Autosteuerung, 0, "AutosteuerungProfil",$scriptIdWebfrontControl,null,""  );  

@@ -33,6 +33,7 @@
  ***********************************************************/
 
 IPSUtils_Include ('AllgemeineDefinitionen.inc.php', 'IPSLibrary');
+IPSUtils_Include ("ArchiveData_Library.class.php","IPSLibrary::app::modules::OperationCenter");
 IPSUtils_Include ('IPSComponentLogger.class.php', 'IPSLibrary::app::core::IPSComponent::IPSComponentLogger');
 
 IPSUtils_Include ("Autosteuerung_Configuration.inc.php","IPSLibrary::config::modules::Autosteuerung");

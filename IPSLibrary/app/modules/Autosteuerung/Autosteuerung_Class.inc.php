@@ -698,7 +698,7 @@ abstract class AutosteuerungConfiguration
 				if ( is_numeric((string)$variableId) )
 					{
 					$configString .= PHP_EOL.chr(9).chr(9).chr(9).$variableId.' => array(';
-					for ($i=0; $i<count($params); $i=$i+3) 
+					for ($i=0; $i<sizeof($params); $i=$i+3) 
 						{
 						if ($i>0) $configString .= PHP_EOL.chr(9).chr(9).chr(9).'               ';
 						$configString .= "'".$params[$i]."','".$params[$i+1]."','".$params[$i+2]."',";
@@ -708,7 +708,7 @@ abstract class AutosteuerungConfiguration
 				else
 					{
 					$configString .= PHP_EOL.chr(9).chr(9).chr(9).'"'.$variableId.'" => array(';
-					for ($i=0; $i<count($params); $i=$i+3) 
+					for ($i=0; $i<sizeof($params); $i=$i+3) 
 						{
 						if ($i>0) $configString .= PHP_EOL.chr(9).chr(9).chr(9).'               ';
 						$configString .= "'".$params[$i]."','".$params[$i+1]."','".$params[$i+2]."',";
@@ -763,7 +763,7 @@ abstract class AutosteuerungConfiguration
 				$params = $configuration[$variableId];
 				//echo "Bearbeite Variable with ID : ".$variableId." : ".count($params)." Parameter, ComponentPars: ".$componentParams." ModulPars: ".$moduleParams."\n";
 				//print_r($params);
-				$ct_par=count($params);
+				$ct_par=sizeof($params);
 				if (($ct_par%3)>0)
 				   {
 					echo "Anzahl Parameter bei ID ".$variableId." : ".$ct_par." da sind ",($ct_par%3)." Parameter zuviel.\n";
@@ -2520,6 +2520,33 @@ class AutosteuerungOperator
         }
     
     /* AutosteuerungOperator::showConfigFunction
+     * simple find and write to register
+     */
+    public function writeConfigFunction($AutoSetSwitches)
+        {
+        $categoryId_Autosteuerung  = IPS_GetCategoryIDByName("Ansteuerung",$this->categoryIdData);  
+
+        foreach ($AutoSetSwitches as $nameAuto => $configuration)
+            {
+            switch (strtoupper($configuration["TABNAME"]))
+                {
+                case "CONTROL":
+                    //sprint_R($configuration);
+                    $oid=IPS_GetObjectIDByName($configuration["NAME"],$categoryId_Autosteuerung);
+                    $configId=IPS_GetObjectIDByName("configInfoId",$oid);
+                    echo "CONTROL AuswertungID $oid , configInputID $configId \n";
+
+                    echo "Autosteuerung HeatControl:\n";
+                    $operate = new AutosteuerungOperator(); 
+                    $result = $operate->showConfigFunction( ["PROGRAMM"=>'HeatControl'],["OUTPUT"=>"html"] );                     // Erweiterung um Filter, commandline Fehler etc. keine echo Ausgaben etc.
+
+                    SetValue($configId,$result);
+                    break;
+                }
+            }
+        }
+
+    /* AutosteuerungOperator::showConfigFunction
      * show configuration
      * filterInput is required, either as array or as value eg HeatControl
      *      array
@@ -2554,17 +2581,17 @@ class AutosteuerungOperator
             $htmlConfig["HTML"]=$htmlOutput;
             $htmlConfig["OUTPUT"]="html";
             }
-        else 
+        else        // zweiter Parameter auch ein Array
             {
             $htmlConfig=$htmlOutput;            // Übergabe an showCommand
             if (isset($htmlConfig["OUTPUT"]))
                 {
                 if ($htmlConfig["OUTPUT"]=="Array") $htmlConfig["HTML"]=2;
-                elseif ($htmlConfig["OUTPUT"]=="html") $htmlConfig["HTML"]=true;
+                elseif ($htmlConfig["OUTPUT"]=="html") $htmlConfig["HTML"]=1;               // bei der Abfrage true wäre auch 2, false ist immer 0
                 else $htmlConfig["HTML"]=false;
                 }
             }
-        echo "Autosteuerung showConfigFunction, Filter is $filter, Optionen $filteroption, Output is ".($htmlOutput?"html":"text").":\n";
+        if ($debug) echo "Autosteuerung showConfigFunction, Filter is $filter, Optionen $filteroption, Output is ".($htmlOutput?"html":"text").":\n";
         if ($debug && (is_array($filterInput)) ) echo "  Parameter Filter as array ".json_encode($filterInput)."\n";
         $text="";
         $html="";
@@ -2603,7 +2630,7 @@ class AutosteuerungOperator
                     $line = str_pad($oid,8).str_pad(IPS_GetName($oid).".".IPS_GetName(IPS_GetParent($oid)),70);
                     //$text .=  json_encode($encoding);
                     $line .=  "\n"; 
-                    echo $line;
+                    if ($debug) echo $line;
                     $text .= $line;
                     $commandlines=explode(";",$encoding[2]);
                     /*
@@ -2646,7 +2673,7 @@ class AutosteuerungOperator
                         $auto->ControlSwitchLevel($command[$entry],$simulate);	
                         $result=$auto->ExecuteCommand($command[$entry],$simulate,false);          // für Ventilator2
                         //if ($simulate) echo $result["COMMENT"]."\n";
-                        echo str_pad("",8)."Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
+                        if ($debug) echo str_pad("",8)."Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
                         $html .= "<tr>"; 
                         $index=$entry-1; 
                         if ($first)
@@ -2676,7 +2703,7 @@ class AutosteuerungOperator
                         else $html .= "<td></td><td></td>";
                         $html .= "</tr>";
                         $text .= "\n";
-                        echo "--\n";
+                        if ($debug) echo "--\n";
                         $entry++;
 
                         }
@@ -2694,7 +2721,7 @@ class AutosteuerungOperator
                             }
                         }
                     if ($found===false) break;              // die restlichen Progammzeilen überspringen, wenn Option nicht gefunden
-                    print_r($wertparam); echo "\n";
+                    if ($debug) { print_r($wertparam); echo "\n"; }
                     }
 
                 if ($htmlOutput) $html .= $this->showCommand($oid,$params,$htmlConfig, $debug);           // entweder oder, sonst lange Ausführungszeit
@@ -2713,16 +2740,16 @@ class AutosteuerungOperator
                             }
                         }
                     if ($found===false) break;              // die restlichen Progammzeilen überspringen, wenn Option nicht gefunden
-                    print_r($wertparam); echo "\n";
+                    if ($debug)  { print_r($wertparam); echo "\n"; }
                     }
 
-                if ($htmlConfig["HTML"]==2) 
+                if ($htmlConfig["HTML"]==2)             // array output
                     {
                     $result[]["html"]=$html;
                     $result[]=$this->showCommand($oid,$params,$htmlConfig, $debug);
                     if ($debug) $text .= $this->showCommand($oid,$params,false, $debug);            
                     }
-                elseif ($htmlConfig["HTML"]==true)
+                elseif ($htmlConfig["HTML"]==1)         // html only output
                     {
                     $html .= $this->showCommand($oid,$params,$htmlConfig, $debug);           // entweder oder, sonst lange Ausführungszeit
                     if ($debug) $text .= $this->showCommand($oid,$params,false, $debug);            
@@ -2731,178 +2758,187 @@ class AutosteuerungOperator
                 break;
                 }
             }
-        echo $text; 
+        if ($debug) echo $text; 
         $result[]["html"]="</table>";
         //echo $html;                           // übersichtliche Darstellung neben Control Logging
-        echo "--\n"; 
+        if ($debug) echo "--\n"; 
 
 
 
 
         if ($htmlConfig["HTML"]==2) return ($result);
-        elseif ($htmlConfig["HTML"]) return ($html);
+        elseif ($htmlConfig["HTML"]) 
+            {
+            $html .= '<tr><td style="text-align:right;line-height:1.5;" colspan=5">Ausgabe erstellt am '.date("d.m.Y H:i")."</td></tr></table>";
+            return ($html);
+            }
         else return ($text);
         }           // ende func
 
 
-        /* aktuelle Funktion aufgerufen von showConfigFunction
+    /* showCommand
+     * aktuelle Funktion aufgerufen von showConfigFunction
+     * Übergabe htlmOutput
+     *          HTML            true,false 
+     *          OUTPUT          HTML,TEXT,ARRAY
+     *          OPTION          StatusConfig,
+    ´*          COMPILE 
+     *
+                case "Status":
+                    if ($filter != "Status") break;
+                    showCommand($oid,$params);            
+                    break;
+    */
+    private function showCommand($oid,$params,$htmlOutput=false,$debug=false)         // AutosteuerungOperator::showConfigFunction
+        {
+        //if ($debug>1) echo "showCommand Status\n";          // auftrennen in display and simulate
+        $auto=new Autosteuerung();
 
-        *
-                    case "Status":
-                        if ($filter != "Status") break;
-                        showCommand($oid,$params);            
-                        break;
-        */
-        private function showCommand($oid,$params,$htmlOutput=false,$debug=false)         // AutosteuerungOperator::showConfigFunction
+        echo "showCommand ";
+        $html="";
+        $option="unknown"; $compile=false;
+        if (is_array($htmlOutput))
             {
-            //if ($debug>1) echo "showCommand Status\n";          // auftrennen in display and simulate
-            $auto=new Autosteuerung();
-
-            echo "showCommand ";
-            $html="";
-            $option="unknown"; $compile=false;
-            if (is_array($htmlOutput))
+            echo json_encode($htmlOutput);
+            // zusaetzliche Befehle, wie inline Evaluierung hier übergeben
+            if (isset($htmlOutput["HTML"])) $htmlInput=$htmlOutput["HTML"];
+            if (isset($htmlOutput["OUTPUT"])) 
                 {
-                echo json_encode($htmlOutput);
-                // zusaetzliche Befehle, wie inline Evaluierung hier übergeben
-                if (isset($htmlOutput["HTML"])) $htmlInput=$htmlOutput["HTML"];
-                if (isset($htmlOutput["OUTPUT"])) 
+                switch (strtoupper($htmlOutput["OUTPUT"]))
                     {
-                    switch (strtoupper($htmlOutput["OUTPUT"]))
-                        {
-                        case "HTML":
-                            $htmlInput=true;
-                            break;
-                        case "TEXT":
-                            $htmlInput=false;
-                            break;
-                        default:
-                            $htmlInput=strtoupper($htmlOutput["OUTPUT"]);
-                            break;
-                        }
-                    }
-                if (isset($htmlOutput["OPTION"])) $option=$htmlOutput["OPTION"];
-                if (isset($htmlOutput["COMPILE"])) $compile=$htmlOutput["COMPILE"];
-                $htmlOutput=$htmlInput;
-                }
-            echo "  $htmlOutput \n";
-            // if ($htmlOutput != false) $html=$htmlOutput; else $html="";              //braucht man glaub ich nicht mehr, return ist html
-
-            // Zusatzoptionen rausfiltern HeatControl+Bounce, Status+Config
-            $wert=$params[1];
-            if (strpos($wert,"+"))
-                {   // es gibt einen Zusatzparameter beim Modul
-                $wertparam=explode("+",$wert);
-                $wert = $wertparam[0];
-                $wertOpt=$wertparam[1];         // kann auch der nächste oder übernächste sein
-                }
-            else $wertOpt="";  
-            if ($wertOpt != "")         // there are programm Parameters
-                {
-                foreach ($wertparam as $param)          // der erste ist Status
-                    {
-                    if (strtoupper($param)=="CONFIG") $option="StatusConfig";
+                    case "HTML":
+                        $htmlInput=true;
+                        break;
+                    case "TEXT":
+                        $htmlInput=false;
+                        break;
+                    default:
+                        $htmlInput=strtoupper($htmlOutput["OUTPUT"]);
+                        break;
                     }
                 }
-            if ($option=="unknown") $option=$wert;         
+            if (isset($htmlOutput["OPTION"])) $option=$htmlOutput["OPTION"];
+            if (isset($htmlOutput["COMPILE"])) $compile=$htmlOutput["COMPILE"];
+            $htmlOutput=$htmlInput;
+            }
+        echo "  $htmlOutput \n";
+        // if ($htmlOutput != false) $html=$htmlOutput; else $html="";              //braucht man glaub ich nicht mehr, return ist html
 
-            // Darstellung Befehle
-            $encoding=$params;
-            $encoding[2]=str_replace(["\r","\n"],"",$encoding[2]);
-            $encoding[2]=preg_replace('/\s+/', ' ', $encoding[2]);
-            $html .= "<tr><td>$oid</td><td colspan=4>".IPS_GetName($oid).".".IPS_GetName(IPS_GetParent($oid))."</td></tr>"; 
-            $line = str_pad($oid,8).str_pad(IPS_GetName($oid).".".IPS_GetName(IPS_GetParent($oid)),70);
-            //$text .=  json_encode($encoding);
-            $line .=  "\n"; 
-            $text = $line;              // erste Zeile
-
-                    $command=explode(";",$encoding[2]);
-                    $first=true; $line="";
-                    foreach ($command as $cmd)
-                        {  
-                        if ($first)
-                            {
-                            $line .= str_pad(" ",8);
-                            $line .= str_pad(GetValueIfFormatted($oid),15);
-                            $html .= "<tr><td></td><td>".GetValueIfFormatted($oid)."</td>";
-                            $first=false;
-                            }
-                        else 
-                            {
-                            $line .= str_pad(" ",22);
-                            $html .= "<tr><td></td><td></td>";
-                            }
-                        $line .= trim($cmd)."\n";
-                        $html .= "<td>".trim($cmd)."</td><td>3</td><td>4</td></tr>";
-                        //$html .= "<tr><td></td><td>1</td><td>2</td><td>3</td><td>4</td></tr>";
-                        }         
-                    $text .= $line;
-                    echo "Optionally Process $option :\n";
-                    $value=GetValue($oid); $simulate=true; $variableID=$oid;
-                    switch ($option)
-                        {
-                        case "StatusConfig":
-                            $wertOpt="";
-                            if ($debug) echo "     Aufruf Config for Status(".json_encode($params).",$value,$variableID,true,$wertOpt,$debug);\n";        
-                            $command = Status($params,$value,$variableID,$simulate,$wertOpt,false);          // recursive, ein zweites mal aber als Simulation aufgerufen
-                            if (isset($command[1])) 
-                                {
-                                $command = $auto->evalInlineScript($command[1],$debug);
-                                if (isset($command["Script"])) $auto->CreateEvent($variableID,"OnUpdate",$command["Script"]);
-
-                                
-                                print_R($command);
-                                }
-                            break;
-                        }
-                    if ($compile)
-                        {
-                        // compile to learn more on function
-
-                        $oldValue=$auto->setNewValue($oid,$value);	        // neuen Wert setzen, setNewStatus
-                        $parges=$auto->ParseCommand($params,$value,$simulate);
-                        //print_R($parges);
-                        $command=array(); $entry=1;	
-                        foreach ($parges as $kom => $Kommando)      // weniger DEBUG
-                            {
-                            $command[$entry]["SWITCH"]=true;	  					/* versteckter Befehl, wird in der Kommandozeile nicht verwendet, default bedeutet es wird geschaltet */
-                            $command[$entry]["STATUS"]=$value;					/* neuer Wert der den befehl ausgelöst hat */
-                            $command[$entry]["OLDSTATUS"]=$oldValue;			/* alter Wert, vor der Änderung */	
-                            $command[$entry]["SOURCEID"]=$oid;			/* Variable ID des Wertes */	
-                                
-                            foreach ($Kommando as $num => $befehl)
-                                {
-                                $auto->EvaluateCommand($befehl,$command[$entry],$simulate);
-                                } 
-
-                            // für HeatControl
-                            $auto->ControlSwitchLevel($command[$entry],$simulate);	            
-                            
-                            $result=$auto->ExecuteCommand($command[$entry],$simulate,false);          // für Ventilator2 ExecuteCommand($result,$simulate,$debug)
-                            //if ($simulate) echo $result["COMMENT"]."\n";
-
-                            // für Status
-                            if (isset($result["COMMANDLINE"])) $command[$entry]["COMMANDLINE"]=$result["COMMANDLINE"];
-                            if (isset($result["OID"])) $command[$entry]["OID"]=$result["OID"];
-
-                            if ($debug)
-                                {
-                                echo "Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
-                                echo "--\n";
-                                }
-                            
-                            $entry++;
-
-                            }
-                        }       // endif false
-            
-            if ($htmlOutput=="ARRAY")
+        // Zusatzoptionen rausfiltern HeatControl+Bounce, Status+Config
+        $wert=$params[1];
+        if (strpos($wert,"+"))
+            {   // es gibt einen Zusatzparameter beim Modul
+            $wertparam=explode("+",$wert);
+            $wert = $wertparam[0];
+            $wertOpt=$wertparam[1];         // kann auch der nächste oder übernächste sein
+            }
+        else $wertOpt="";  
+        if ($wertOpt != "")         // there are programm Parameters
+            {
+            foreach ($wertparam as $param)          // der erste ist Status
                 {
-                return (["html"=>$html,"text"=>$text,"result"=>$command]);
+                if (strtoupper($param)=="CONFIG") $option="StatusConfig";
                 }
-            elseif ($htmlOutput===true) return ($html);
-            else return ($text);
-            }        
+            }
+        if ($option=="unknown") $option=$wert;         
+
+        // Darstellung Befehle
+        $encoding=$params;
+        $encoding[2]=str_replace(["\r","\n"],"",$encoding[2]);
+        $encoding[2]=preg_replace('/\s+/', ' ', $encoding[2]);
+        $html .= "<tr><td>$oid</td><td colspan=4>".IPS_GetName($oid).".".IPS_GetName(IPS_GetParent($oid))."</td></tr>"; 
+        $line = str_pad($oid,8).str_pad(IPS_GetName($oid).".".IPS_GetName(IPS_GetParent($oid)),70);
+        //$text .=  json_encode($encoding);
+        $line .=  "\n"; 
+        $text = $line;              // erste Zeile
+
+                $command=explode(";",$encoding[2]);
+                $first=true; $line="";
+                foreach ($command as $cmd)
+                    {  
+                    if ($first)
+                        {
+                        $line .= str_pad(" ",8);
+                        $line .= str_pad(GetValueIfFormatted($oid),15);
+                        $html .= "<tr><td></td><td>".GetValueIfFormatted($oid)."</td>";
+                        $first=false;
+                        }
+                    else 
+                        {
+                        $line .= str_pad(" ",22);
+                        $html .= "<tr><td></td><td></td>";
+                        }
+                    $line .= trim($cmd)."\n";
+                    $html .= "<td>".trim($cmd)."</td><td>3</td><td>4</td></tr>";
+                    //$html .= "<tr><td></td><td>1</td><td>2</td><td>3</td><td>4</td></tr>";
+                    }         
+                $text .= $line;
+                echo "Optionally Process $option :\n";
+                $value=GetValue($oid); $simulate=true; $variableID=$oid;
+                switch ($option)
+                    {
+                    case "StatusConfig":
+                        $wertOpt="";
+                        if ($debug) echo "     Aufruf Config for Status(".json_encode($params).",$value,$variableID,true,$wertOpt,$debug);\n";        
+                        $command = Status($params,$value,$variableID,$simulate,$wertOpt,false);          // recursive, ein zweites mal aber als Simulation aufgerufen
+                        if (isset($command[1])) 
+                            {
+                            $command = $auto->evalInlineScript($command[1],$debug);
+                            if (isset($command["Script"])) $auto->CreateEvent($variableID,"OnUpdate",$command["Script"]);
+
+                            
+                            print_R($command);
+                            }
+                        break;
+                    }
+                if ($compile)
+                    {
+                    // compile to learn more on function
+
+                    $oldValue=$auto->setNewValue($oid,$value);	        // neuen Wert setzen, setNewStatus
+                    $parges=$auto->ParseCommand($params,$value,$simulate);
+                    //print_R($parges);
+                    $command=array(); $entry=1;	
+                    foreach ($parges as $kom => $Kommando)      // weniger DEBUG
+                        {
+                        $command[$entry]["SWITCH"]=true;	  					/* versteckter Befehl, wird in der Kommandozeile nicht verwendet, default bedeutet es wird geschaltet */
+                        $command[$entry]["STATUS"]=$value;					/* neuer Wert der den befehl ausgelöst hat */
+                        $command[$entry]["OLDSTATUS"]=$oldValue;			/* alter Wert, vor der Änderung */	
+                        $command[$entry]["SOURCEID"]=$oid;			/* Variable ID des Wertes */	
+                            
+                        foreach ($Kommando as $num => $befehl)
+                            {
+                            $auto->EvaluateCommand($befehl,$command[$entry],$simulate);
+                            } 
+
+                        // für HeatControl
+                        $auto->ControlSwitchLevel($command[$entry],$simulate);	            
+                        
+                        $result=$auto->ExecuteCommand($command[$entry],$simulate,false);          // für Ventilator2 ExecuteCommand($result,$simulate,$debug)
+                        //if ($simulate) echo $result["COMMENT"]."\n";
+
+                        // für Status
+                        if (isset($result["COMMANDLINE"])) $command[$entry]["COMMANDLINE"]=$result["COMMANDLINE"];
+                        if (isset($result["OID"])) $command[$entry]["OID"]=$result["OID"];
+
+                        if ($debug)
+                            {
+                            echo "Ergebnis EvaluateCommand ".$entry." : ".json_encode($command[$entry])."\n";
+                            echo "--\n";
+                            }
+                        
+                        $entry++;
+
+                        }
+                    }       // endif false
+        
+        if ($htmlOutput=="ARRAY")
+            {
+            return (["html"=>$html,"text"=>$text,"result"=>$command]);
+            }
+        elseif ($htmlOutput===true) return ($html);
+        else return ($text);
+        }        
 
 	} /* ende class */
 
@@ -8559,8 +8595,9 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         }
 
     /* AutosteuerungRegler::processStateEngine
-     * typically called every minute
-     * can be called as often as possible, shall not be reliable on internal timings
+     * typically called every minute, uses semaphore to avoid double call
+     * but can be called as often as possible, shall not be reliable on internal timings
+     * needs valid configuration, otherwise return false
      *
      */ 
     public function processStateEngine($debug=false)
@@ -9026,9 +9063,12 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         return($this->configHeating);    
         }
 
-    /*
-     * writes innen
-     * provides output for heatingMode
+    /* AutosteuerungRegler::checkHeatingMode
+     * checks at construct for error in config, returns false if there are problems
+     * ask whenever needed for if ($this->getHeatingMode())
+     * writes innen, provides result to register heatingMode
+     * needs
+     *      innen, aussen, kesseltemp, vorlauf, ruecklauf
      */    
     public function checkHeatingMode()
         {
@@ -9048,6 +9088,9 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         return (false);
         }
 
+    /* AutosteuerungRegler::checkHeatingOperationMode
+     * extended check
+     */
     public function checkHeatingOperationMode()
         {
         $error=false;
@@ -9484,7 +9527,7 @@ class AutosteuerungRegler extends AutosteuerungFunktionen
         }
 
     /* AutosteuerungRegler::doInnenStatistics
-     * aufgerufen von doStatus
+     * aufgerufen von  doStatus
      */
     public function doInnenStatistics($debug=false)
         {
@@ -9629,21 +9672,36 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
     /* AutosteuerungReglerStatistics::doStatus
      * Anzeige als html, nette Darstellung oder als Start eine Tabelle
      * Input aus der Config und doInnenStatistics
+     * format of output
+     *      style   Tile
+     *      timer   true/false
+     *      kessel  actual/means
      * Aufruf in Autosteuerung alle 60 Sekunden
-     *
      *      stateTimerValueID       Timer
+     * Kesselkreislauf als gemittelte Werte oder aktuelle Werte
      */
-    public function doStatus($format=false)
+    public function doStatus($format=false,$debug=false)
         {
         $style="Web";
         $timer=false;
+        $kessel="means";
         if (is_array($format))
             {
             if ( (isset($format["style"])) && ($format["style"]=="Tile") ) $style="Tile"; 
             if ( (isset($format["timer"])) && ($format["timer"]=="show") ) $timer=true;  
+            if ( (isset($format["kessel"])) && ($format["kessel"]=="actual") ) $kessel="actual";  
             }
 
         $reglerConf = $this->getConfigHeating(); 
+
+        $display=0;
+        $vl=$this->doValueStatistics($reglerConf["vorlauf"],4,$display);             // Mittelwert Integrationszeit 4 Stunden
+        $rl=$this->doValueStatistics($reglerConf["ruecklauf"],4,$display);
+        $ks=$this->doValueStatistics($reglerConf["kesseltemp"],4,$display);
+        $spread=$vl["Means"]["Value"]-$rl["Means"]["Value"];
+        if ($debug) echo "Betriebsmodus: Kesseltemp ".$ks["Means"]["Value"]." Vorlauftemp ".$vl["Means"]["Value"]." Ruecklauftemp ".$rl["Means"]["Value"]," Grad  Spreizung aktuell $spread Grad \n";
+
+
         $result=$this->doInnenStatistics();                 // ruft die Innentemperaturwerte der letzten Woche ab und schaut sich die statistische Auswertung an 
 
         $timertime=GetValue($this->stateTimerCounterID);
@@ -9659,10 +9717,19 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         $html .= "<table><tr>";
         $html .= "<td>StateEngine</td><td colspan=2>".GetValue($this->stateEngineID)."</td>";
         $html .= "</tr><tr>";
-        $html .= "<td>Kesselkreislauf</td>";        
-        $html .= "<td>".GetValue($reglerConf["vorlauf"])."°C</td>";
-        $html .= "<td>".GetValue($reglerConf["ruecklauf"])."°C</td>";
-        $html .= "<td>".GetValue($reglerConf["kesseltemp"])."°C</td>";
+        $html .= "<td>Kesselkreislauf</td>";  
+        if ($kessel=="actual")
+            {      
+            $html .= "<td>".GetValue($reglerConf["vorlauf"])."°C</td>";
+            $html .= "<td>".GetValue($reglerConf["ruecklauf"])."°C</td>";
+            $html .= "<td>".GetValue($reglerConf["kesseltemp"])."°C</td>";
+            }
+        else
+            {
+            $html .= "<td>".$ks["Means"]["Value"]."°C</td>";
+            $html .= "<td>".$vl["Means"]["Value"]."°C</td>";
+            $html .= "<td>".$rl["Means"]["Value"]."°C</td>";
+            }
         foreach ($result as $entry)
             {
             $html .= "</tr><tr>";
@@ -9803,13 +9870,17 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         }
 
 
-
-    public function doValueStatistics($indoorID,$debug=false)
+    /* AutosteuerungReglerStatistics::doValueStatistics
+     * liefert die statistische Auswertung der letzten Woche für eine Variable
+     * Input: VariableID, IntegrationTime, Debug
+     * Output: Array mit Name, Value, Max, Min
+     */
+    public function doValueStatistics($indoorID,$integrationTime=7*24,$debug=false)
         {
         $archiveOps = new archiveOps(); 
         $result=array();
         $config=array();
-        $config["StartTime"]=time()-7*24*60*60;                // kann Unixtime und string Time, eine Woche zurück
+        $config["StartTime"]=time()-$integrationTime*60*60;                // kann Unixtime und string Time, eine Woche zurück
 
         $data=$archiveOps->getValues($indoorID,$config);
         $starttime=$data["Description"]["Intervals"]["anfang"];
@@ -9818,37 +9889,50 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
         $maxtime=$data["Description"]["MaxMin"]["Max"]["TimeStamp"];
         $mintemp=$data["Description"]["MaxMin"]["Min"]["Value"];
         $mintime=$data["Description"]["MaxMin"]["Min"]["TimeStamp"];
+        $meanstemp=round($data["Description"]["MaxMin"]["Means"]["Value"],1);
+        $meanstime=$data["Description"]["MaxMin"]["Means"]["TimeStamp"];        
+        if ($debug>1) print_r($data["Description"]);        
         $result["Name"]=IPS_GetName($indoorID);
         $result["Value"]=GetValue($indoorID);
         $result["Max"]["Value"]=$maxtemp;
         $result["Max"]["TimeStamp"]=$maxtime;
         $result["Min"]["Value"]=$mintemp;
         $result["Min"]["TimeStamp"]=$mintime;
+        $result["Means"]["Value"]=$meanstemp;
+        $result["Means"]["TimeStamp"]=$meanstime;
         if ($debug)
             {
             echo "Temp Innen ".str_pad($result["Name"],10)." : ".GetValueIfFormatted($indoorID)."   ";
-            //echo "\n";                
             echo "    Max   ".$maxtemp."°C at ".date("D d.m.Y H:i",$maxtime)."   ";
-            //echo "\n";
-            echo "    Min   ".$mintemp."°C at ".date("D d.m.Y H:i",$mintime)."\n";
+            echo "    Min   ".$mintemp."°C at ".date("D d.m.Y H:i",$mintime)."   ";
+            echo "    Means ".$meanstemp."°C at ".date("D d.m.Y H:i",$meanstime)."\n";
             }
         return($result);
         }
 
 
     /* AutosteuerungReglerStatistics::doEfficiency
+     * schöner Zeitverlauf mit Tageswerten für hier default insgesamt 60 Tage, inludiert Prognosedaten
+     * stellt dar
+     *      OutdoorTemp     globaler Temperaturwert plus Prognosedaten
+     *      Oelverbrauch    der integrierte Zählwert der Verbrauchten Ölmenge, zurückrechnen auf Tagesverbrauchswerte
+     *      Heiztagtemp     gemittelter Wert der letzten drei Tage
+     *      Effizienz       wieviele Liter Öl für eine Raumtempertur von 25 Grad
      *
-     *
+     * Feature Request: tatsächliche Raumtemperatur nehmen
      */
-    public function doEfficiency()
+    public function doEfficiency($days=60,$debug=false)
         {
+        $html="";
+        
+        $html .= "<table>";                     // Darstellung als tabelle
 
         $archiveOps = new archiveOps();             
         $categoryId_Global  = IPS_GetCategoryIDByName('Global',   $this->categoryIdData);     
         $outdoorID        = IPS_GetObjectIDByName("OutdoorTemp",$categoryId_Global);
 
-        // the last 60 days, to see change in temperature of Global OutdoorTemp + prognoseWeatherData as interpolated hourly values
-        $start=time()-60*24*60*60;
+        // the last 60 or param days, to see change in temperature of Global OutdoorTemp + prognoseWeatherData as interpolated hourly values
+        $start=time()-$days*24*60*60;
         $analyseConfig1=["StartTime"=>$start,"EndTime"=>time()];
         //$analyseConfig1["Aggregated"]="daily";
         $analyseConfig1["meansRoll"]["direction"]="Backward";                            // Messwertedarstellung 0 ist der älteste Wert, der nächste Wert ist schon teil des Mittelwertes
@@ -9901,6 +9985,9 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
             }
 
         //print_R($resultday);
+        echo "Date             Outdoor(global) Gasoline Efficency\n";
+        echo "                 3days day           day    l/°K           \n";
+
         $heatday=0; $heatsum=array(); $days=3; $first=true; $heatmean=false;
         foreach ($resultday as $entry)
             {
@@ -9929,25 +10016,206 @@ class AutosteuerungReglerStatistics extends AutosteuerungRegler
             else 
                 { 
                 $gasolinedaily=""; 
-                $efficiency=0.4; 
+                $efficiency=0; 
                 }
+            // Date
             echo date("d.m.Y",$entry["TimeStamp"])."   ";
+            // means outdoor temp
             if ($heatmean) $text=str_pad(round($heatmean,1),6);
             else $text = str_pad("",6); 
             echo $text;
-            echo str_pad(round($entry["Avg"],1),12)."  ".str_pad($gasolinedaily,5)."  ".str_pad(round($efficiency,3)*100,5)."% | Min ".str_pad(round($entry["Min"],1),5)."  ".date("d.m.Y H:i",$entry["MinTime"])." | Max ".str_pad(round($entry["Max"],1),5)."  ".date("d.m.Y H:i",$entry["MaxTime"])."\n";
+            // otdoor temp   gasoline
+            echo str_pad(round($entry["Avg"],1),12)."  ".str_pad($gasolinedaily,5)."  ";
+            if ($efficiency==0) echo str_pad("",5);
+            else echo str_pad(round($efficiency,1),5);
+            echo " | Min ".str_pad(round($entry["Min"],1),5)."  ".date("d.m.Y H:i",$entry["MinTime"])." | Max ".str_pad(round($entry["Max"],1),5)."  ".date("d.m.Y H:i",$entry["MaxTime"])."\n";
 
             $html .= "<tr>";
             $html .= "<td>".date("d.m.Y",$entry["TimeStamp"])."</td><td>".$text."</td>";
             $html .= "<td>".round($entry["Avg"],1)."</td>";
             $html .= "<td>".$gasolinedaily."</td>";
-            $html .= "<td>".(round($efficiency,3)*100)."%</td>";
+            $html .= "<td>".round($efficiency,2)." l/°C</td>";
             $html .= "</tr>";
             }
 
         $html .= "</table>";        
         return ($html);
         }
+
+    /* AutosteuerungReglerStatistics::doEfficiencyDetailled
+     * schöner aber etwas detaillierterer Zeitverlauf mit Tageswerten für hier default insgesamt 6 Tage
+     * stellt dar
+     *      OutdoorTemp     gemessener Sensor Temperaturwert "aussen"
+     *      Oelverbrauch    der integrierte Zählwert der Verbrauchten Ölmenge, zurückrechnen auf Tagesverbrauchswerte
+     *      Heiztagtemp     gemittelter Wert der letzten drei Tage
+     *      Effizienz       wieviele Liter Öl für eine Raumtempertur von 25 Grad
+     *
+     * Feature Request: tatsächliche Raumtemperatur nehmen
+     */
+    public function doEfficiencyDetailed($days=6,$debug=false)
+        {
+        $archiveOps = new archiveOps(); 
+        $html="";
+        $html .= "<table>";                     // Darstellung als tabelle
+
+        if ($debug) echo "Get daily values of gasoline consumption:\n";
+        $configHeating  = $this->getConfigHeating();
+        $oelverbrauchID = $this->getGasolineID();
+
+        $werte=array();
+            $config=array();
+            $config["StartTime"]=time()-$days*24*60*60;               
+
+            $result=$archiveOps->getValues($oelverbrauchID,$config); 
+            //print_R($result["Values"]);
+            if ($debug) echo "Gasoline consumption:\n"; $first=true;
+            foreach ($result["Values"] as $index => $entry)
+                {
+                $id=date("d.m",$entry["TimeStamp"]-2*60*60);
+                if ($first)
+                    {
+                    $first=false;      
+                    if ($debug) echo str_pad($id,10)."     ".str_pad("",10).str_pad(round($entry["Value"],1),10)." \n";
+                    }
+                else 
+                    {
+                    $newvalue=round($entry["Value"]-$oldvalue,1);
+                    $werte[$id]["Gasoline"]=$newvalue;
+                    if ($debug) echo str_pad($id,10)."     ".str_pad($newvalue,10).str_pad(round($entry["Value"],1),10)." \n";
+                    }
+                $oldvalue=$entry["Value"]; 
+                }
+
+            $config["manAggregate"]=["Aggregate" => "daily", "Format" => "standard"]; 
+            $result=$archiveOps->getValues($configHeating["aussen"],$config); 
+            //print_R($result["Values"]);
+            if ($debug) echo "Outdoor Temperature, measured:\n";
+            foreach ($result["Values"] as $index => $entry)
+                {
+                $id=date("d.m",$entry["TimeStamp"]);
+                if ($debug) echo date("D d.m.Y H:i",$entry["TimeStamp"])."     ".str_pad(round($entry["Avg"],1),10)."  Min : ".date("H:i",$entry["MinTime"])."     ".str_pad(round($entry["Min"],1),10)."  Max: ".date("H:i",$entry["MaxTime"])."     ".str_pad(round($entry["Max"],1),10)."\n";
+                $werte[$id]["Outdoor"]=round($entry["Avg"],1);
+                }
+            $result=$archiveOps->getValues($configHeating["vorlauf"],$config); 
+            //print_R($result["Values"]);
+            if ($debug) echo "Vorlauftemp:\n";
+            foreach ($result["Values"] as $index => $entry)
+                {
+                $id=date("d.m",$entry["TimeStamp"]);
+                if ($debug) echo date("D d.m.Y H:i",$entry["TimeStamp"])."     ".str_pad(round($entry["Avg"],1),10)."  Min : ".date("H:i",$entry["MinTime"])."     ".str_pad(round($entry["Min"],1),10)."  Max: ".date("H:i",$entry["MaxTime"])."     ".str_pad(round($entry["Max"],1),10)."\n";
+                $werte[$id]["Vorlauf"]=round($entry["Avg"],1);
+                }            
+
+            $result=$archiveOps->getValues($configHeating["ruecklauf"],$config); 
+            //print_R($result["Values"]);
+            if ($debug) echo "Ruecklauftemp:\n";
+            foreach ($result["Values"] as $index => $entry)
+                {
+                $id=date("d.m",$entry["TimeStamp"]);
+                if ($debug) echo date("D d.m.Y H:i",$entry["TimeStamp"])."     ".str_pad(round($entry["Avg"],1),10)."  Min : ".date("H:i",$entry["MinTime"])."     ".str_pad(round($entry["Min"],1),10)."  Max: ".date("H:i",$entry["MaxTime"])."     ".str_pad(round($entry["Max"],1),10)."\n";
+                $werte[$id]["Ruecklauf"]=round($entry["Avg"],1);
+                if (isset($werte[$id]["Vorlauf"]))  $werte[$id]["Spreizung"]=$werte[$id]["Vorlauf"]-$werte[$id]["Ruecklauf"];
+                }            
+
+            $result=$archiveOps->getValues($configHeating["kesseltemp"],$config,true); 
+            //print_R($result["Values"]);
+            if ($debug) echo "Kesseltemp:\n";
+            foreach ($result["Values"] as $index => $entry)
+                {
+                $id=date("d.m",$entry["TimeStamp"]);
+                if ($debug) echo date("D d.m.Y H:i",$entry["TimeStamp"])."     ".str_pad(round($entry["Avg"],1),10)."  Min : ".date("H:i",$entry["MinTime"])."     ".str_pad(round($entry["Min"],1),10)."  Max: ".date("H:i",$entry["MaxTime"])."     ".str_pad(round($entry["Max"],1),10)."\n";
+                $werte[$id]["Kessel"]=round($entry["Avg"],1);
+                }            
+            //echo " kesseltemp 15016  outdoor 49846  vl 53813 rl 32707   \n";
+            echo "Tag   Aussen   \n";
+            foreach ($werte as $id => $entry)
+                {
+                $html .= "<tr>";
+                $html .= "<td>".$id."</td>";
+                echo str_pad($id,10);
+                if (isset($entry["Outdoor"])) 
+                    {
+                    echo str_pad($entry["Outdoor"],10); 
+                    $html .= "<td>".$entry["Outdoor"]." °C</td>";
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Kessel"])) 
+                    {
+                    echo str_pad($entry["Kessel"],10); 
+                    $html .= "<td>".$entry["Kessel"]." °C</td>";
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Vorlauf"])) 
+                    {
+                    echo str_pad($entry["Vorlauf"],10);
+                    $html .= "<td>".$entry["Vorlauf"]." °C</td>"; 
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Ruecklauf"])) 
+                    {
+                    echo str_pad($entry["Ruecklauf"],10);
+                    $html .= "<td>".$entry["Ruecklauf"]." °C</td>"; 
+                    }
+                else 
+                    {
+                    echo str_pad("",10);                    
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Spreizung"])) 
+                    {
+                    echo str_pad($entry["Spreizung"],10);
+                    $html .= "<td>".$entry["Spreizung"]." °K</td>"; 
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Gasoline"])) 
+                    {
+                    echo str_pad($entry["Gasoline"],10); 
+                    $html .= "<td>".$entry["Gasoline"]." l</td>";
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                if (isset($entry["Outdoor"]) && isset($entry["Gasoline"])) 
+                    {
+                    $efficiency = round(($entry["Gasoline"]/(25-$entry["Outdoor"])),2);
+                    echo str_pad($efficiency." Liter/Grad",10);
+                    $html .= "<td>".$efficiency." Liter/Grad</td>"; 
+                    }
+                else 
+                    {
+                    echo str_pad("",10);
+                    $html .= "<td></td>";
+                    }
+                $html .= "</tr>";
+                echo "\n"; 
+                }
+
+
+        $html .= "<table>";
+        return($html);
+        }
+
+
+
+
     }
 
 
@@ -11390,7 +11658,9 @@ class AutosteuerungMeasure extends AutosteuerungFunktionen
         */
         function lasttime($liter,$targettime,$event=array(),$debug=false)
             {
-            $first=true; 
+            $first=true; $prev=false; $prevTime=false;
+            $targettime=$targettime-60;  // 1 Minute vorher, damit die Werte auch wirklich in der Vergangenheit liegen  
+            $startTime=0;       // 1.1.1970
             $start=false; $found=false; $actual=false;
             foreach ($liter as $entry)
                 {
@@ -12014,6 +12284,12 @@ function Ventilator2($params,$status,$variableID,$simulate=false,$wertOpt="")
 		//print_r($command[$entry]);	
 		$entry++;			
 		} /* Ende foreach Kommando */
+
+    echo "Autosteuerung HeatControl:\n";
+	$AutoSetSwitches = $auto->get_Autosteuerung_SetSwitches();      // sicherstellen dass PROFIL, NAME und TABNAME gesetzt sind
+    $operate = new AutosteuerungOperator();
+    $operate->writeConfigFunction($AutoSetSwitches);
+
 	return($command);
 	}
 

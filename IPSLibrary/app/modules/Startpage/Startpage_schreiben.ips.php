@@ -135,6 +135,9 @@
     ini_set('memory_limit', '-1');          // memory unbeschränkt um die Bildbearbeitung zu ermöglichen
 
     IPSUtils_Include ('AllgemeineDefinitionen.inc.php', 'IPSLibrary');
+
+    IPSUtils_Include ("ArchiveData_Library.class.php","IPSLibrary::app::modules::OperationCenter");
+
     IPSUtils_Include ('Startpage_Configuration.inc.php', 'IPSLibrary::config::modules::Startpage');
     IPSUtils_Include ('Startpage_Include.inc.php', 'IPSLibrary::app::modules::Startpage');
     IPSUtils_Include ('Startpage_Library.class.php', 'IPSLibrary::app::modules::Startpage');
